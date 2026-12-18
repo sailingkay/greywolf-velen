@@ -466,7 +466,7 @@
       <div class="qgold" id="gold">◈ 0</div>
     </div>
 
-    <div id="regionBanner"></div>
+    <div id="regionBanner" role="status" aria-live="polite" aria-atomic="true"></div>
     <div id="bossIntro" aria-hidden="true"><b id="bossIntroName"></b><span id="bossIntroSub"></span></div>
     <canvas id="minimap" width="206" height="134"></canvas>
     <div id="comboBox"><b id="comboNum">0</b><span>連擊</span></div>
@@ -580,7 +580,7 @@
         <button class="tbtnmin" data-act="photo">相片</button>
       </div>
     </div>
-    <div id="prompt"><span data-hint-key="interact">E</span>　對話</div>
+    <div id="prompt" aria-live="polite"><span data-hint-key="interact">E</span>　對話</div>
     <div id="toast" role="status" aria-live="polite"></div>
   <div id="a11yCue"></div>
     <div id="hurt"></div>
@@ -590,7 +590,7 @@
       <h3>存檔 · 三個位置</h3>
       <div id="saveList"></div>
       <div class="saveShare">
-        <input id="saveCode" class="rpat" placeholder="WW1-… 存檔碼（匯出／貼上後按匯入）" autocomplete="off" spellcheck="false">
+        <input id="saveCode" aria-label="存檔碼（匯出／匯入）" class="rpat" placeholder="WW1-… 存檔碼（匯出／貼上後按匯入）" autocomplete="off" spellcheck="false">
         <button id="saveExport" class="sbtn">匯出</button>
         <button id="saveImport" class="sbtn">匯入</button>
       </div>
@@ -599,25 +599,25 @@
     </div>
     <div id="settingsPanel" class="panel">
       <h3>設定</h3>
-      <div class="setRow"><span>音樂音量</span><input id="setMusic" type="range" min="0" max="100" value="90"></div>
-      <div class="setRow"><span>8 方向行走動畫</span><input id="setDirs" type="checkbox" checked></div>
-      <div class="setRow"><span>每 20 秒自動存檔</span><input id="setAuto" type="checkbox" checked></div>
-      <div class="setRow"><span>難度</span><select id="setDiff" class="setsel">
+      <div class="setRow"><span>音樂音量</span><input id="setMusic" aria-label="音樂音量（0 至 100）" type="range" min="0" max="100" value="90"></div>
+      <div class="setRow"><span>8 方向行走動畫</span><input id="setDirs" aria-label="8 方向行走動畫" type="checkbox" checked></div>
+      <div class="setRow"><span>每 20 秒自動存檔</span><input id="setAuto" aria-label="每 20 秒自動存檔" type="checkbox" checked></div>
+      <div class="setRow"><span>難度</span><select id="setDiff" aria-label="難度" class="setsel">
         <option value="easy">簡單</option><option value="normal">普通</option><option value="hard">困難</option></select></div>
       <div class="invHint" id="diffHint" style="margin:-2px 0 8px">原設計平衡</div>
-      <div class="setRow"><span>震動強度</span><input id="setRumble" type="range" min="0" max="100" value="70"></div>
+      <div class="setRow"><span>震動強度</span><input id="setRumble" aria-label="震動強度（0 至 100）" type="range" min="0" max="100" value="70"></div>
       <div class="setRow"><span>手掣</span><b id="padStatus">未連接</b></div>
-      <div class="setRow"><span>手掣圖示主題</span><select id="setPadTheme" class="setsel">
+      <div class="setRow"><span>手掣圖示主題</span><select id="setPadTheme" aria-label="手掣圖示主題" class="setsel">
         <option value="auto">自動</option><option value="xbox">Xbox</option><option value="ps">PlayStation</option></select></div>
       <div class="setRow"><span>震動模式</span><button id="btnRumble" class="setBtn">編輯…</button></div>
       <div class="setRow"><span>操作說明</span><button id="btnHelp" class="setBtn">查看…</button></div>
       <div class="setRow"><span>成就</span><button id="btnAch" class="setBtn">查看…</button></div>
-      <div class="setRow"><span>減少震動（無障礙）</span><input id="setA11yReduce" type="checkbox"></div>
-      <div class="setRow"><span>只震動重要事件</span><input id="setA11yImportant" type="checkbox"></div>
-      <div class="setRow"><span>視覺震動提示</span><input id="setA11yCue" type="checkbox"></div>
-      <div class="setRow"><span>減少動態效果（無障礙）</span><input id="setReduceMotion" type="checkbox"></div>
-      <div class="setRow"><span>高對比模式</span><input id="setHighContrast" type="checkbox"></div>
-      <div class="setRow"><span>低特效模式（流暢優先）</span><input id="setLowFx" type="checkbox"></div>
+      <div class="setRow"><span>減少震動（無障礙）</span><input id="setA11yReduce" aria-label="減少震動（無障礙）" type="checkbox"></div>
+      <div class="setRow"><span>只震動重要事件</span><input id="setA11yImportant" aria-label="只震動重要事件" type="checkbox"></div>
+      <div class="setRow"><span>視覺震動提示</span><input id="setA11yCue" aria-label="視覺震動提示" type="checkbox"></div>
+      <div class="setRow"><span>減少動態效果（無障礙）</span><input id="setReduceMotion" aria-label="減少動態效果（無障礙）" type="checkbox"></div>
+      <div class="setRow"><span>高對比模式</span><input id="setHighContrast" aria-label="高對比模式" type="checkbox"></div>
+      <div class="setRow"><span>低特效模式（流暢優先）</span><input id="setLowFx" aria-label="低特效模式（流暢優先）" type="checkbox"></div>
       <div class="setRow"><span>按鍵／手掣重映射</span><button id="btnControls" class="setBtn">設定…</button></div>
       <div class="bindFoot"><button id="setClose" class="setBtn">關閉</button></div>
       <div class="invHint">ESC 關閉 · 設定會記住</div>
@@ -634,8 +634,8 @@
     </div>
     <div id="rumblePanel" class="panel">
       <h3>震動模式 · <span id="rumbleSlot">存檔槽 1</span></h3>
-      <div class="setRow"><span>啟用震動</span><input id="rumbleEnabled" type="checkbox" checked></div>
-      <div class="setRow"><span>強度</span><input id="rumbleIntensity" type="range" min="0" max="100" value="70"></div>
+      <div class="setRow"><span>啟用震動</span><input id="rumbleEnabled" aria-label="啟用震動" type="checkbox" checked></div>
+      <div class="setRow"><span>強度</span><input id="rumbleIntensity" aria-label="震動強度（自訂模式，0 至 100）" type="range" min="0" max="100" value="70"></div>
       <div id="rumbleList"></div>
       <div class="rrow qrrow">
         <span class="bn">QR</span>
@@ -644,7 +644,7 @@
       </div>
       <div class="rrow share">
         <span class="bn">分享碼</span>
-        <input id="rumbleCode" class="rpat" placeholder="WR1-…（匯出／貼上後按匯入）">
+        <input id="rumbleCode" aria-label="震動分享碼 WR1（匯出／匯入）" class="rpat" placeholder="WR1-…（匯出／貼上後按匯入）">
         <button id="rumbleExport" class="bindBtn">匯出</button>
         <button id="rumbleImport" class="bindBtn">匯入</button>
       </div>
@@ -751,7 +751,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.62.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.63.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
