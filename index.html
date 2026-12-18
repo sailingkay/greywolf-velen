@@ -38,6 +38,12 @@
   #stFill{background:linear-gradient(180deg,#3f7d6a,#1e4438)}
   .bar.xp{height:3px;margin-bottom:0;border-color:rgba(200,162,74,.28);background:rgba(0,0,0,.45)}
   #xpFill{background:linear-gradient(90deg,#8b6b2a,#e8c974);box-shadow:0 0 8px rgba(232,201,116,.35)}
+  .buffs{display:flex;gap:6px;margin-top:5px;min-height:16px;flex-wrap:wrap}
+  .buff{font-size:10px;letter-spacing:1px;padding:1px 7px;border-radius:8px;border:1px solid rgba(200,162,74,.45);background:rgba(8,12,16,.74);color:#f0d9a0;white-space:nowrap;line-height:1.5}
+  .buff.oil{border-color:rgba(110,185,220,.6);color:#cfeeff}
+  .buff.heal{border-color:rgba(120,205,150,.55);color:#d6ffe0}
+  .buff.shield{border-color:rgba(232,201,116,.75);color:#fff3cf}
+  body.small-screen.touchmode .buff{font-size:calc(9px*var(--uiScale,1));padding:calc(1px*var(--uiScale,1)) calc(6px*var(--uiScale,1))}
   .bar.st{height:7px;opacity:.9}
   .bar span{position:absolute;right:7px;top:0;font-size:10.5px;font-weight:600;color:rgba(255,248,234,.96);letter-spacing:.6px;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 4px rgba(0,0,0,.6);line-height:12px}
 
@@ -456,6 +462,7 @@
         <div class="bar"><i id="hpFill"></i><span id="hpTxt">120 / 120</span></div>
         <div class="bar st"><i id="stFill"></i></div>
         <div class="bar xp"><i id="xpFill"></i></div>
+        <div class="buffs" id="buffs" aria-live="off"></div>
       </div>
     </div>
 
@@ -752,7 +759,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.64.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.65.0 · 210 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -5745,6 +5752,13 @@ function updateHUD(){
     }
     if(_touchPotion){ const pc='×'+Math.max(0,player.potions|0); if(_hudCache.tpotion!==pc){ _hudCache.tpotion=pc; _touchPotion.dataset.cnt=pc; } }
   }
+  // v0.65：HUD buff chips（夜泣油／藥水回復／盾印護盾）
+  { let bh='';
+    if(player.buffs && player.buffs.wispOil>0) bh+='<span class="buff oil">夜泣油 '+Math.ceil(player.buffs.wispOil)+'s</span>';
+    if(player.potionHeal>0) bh+='<span class="buff heal">藥水回復 '+Math.ceil(player.potionHeal)+'s</span>';
+    if(player.shield>0) bh+='<span class="buff shield">盾印 '+Math.ceil(player.shield)+'</span>';
+    if(_hudCache.buffs!==bh){ _hudCache.buffs=bh; const be=document.getElementById('buffs'); if(be) be.innerHTML=bh; }
+  }
   const cb=document.getElementById('comboBox');
   if(cb){
     const n=G.combo||0, show=n>=2;
@@ -6913,6 +6927,16 @@ function runSelfTest(){
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.65: HUD buff chips（夜泣油／藥水回復／盾印）
+  { const b0=Object.assign({},player.buffs), ph0=player.potionHeal, sh0=player.shield;
+    player.buffs.wispOil=90; player.potionHeal=2.4; player.shield=0; updateHUD(); const el=document.getElementById('buffs'); const t1=el?el.textContent:'';
+    const ok1=t1.indexOf('夜泣油 90s')>=0 && t1.indexOf('藥水回復 3s')>=0 && t1.indexOf('盾印')<0;
+    player.buffs.wispOil=0; player.potionHeal=0; player.shield=12; updateHUD(); const t2=el?el.textContent:'';
+    const ok2=t2.indexOf('盾印 12')>=0 && t2.indexOf('夜泣油')<0;
+    player.buffs=b0; player.potionHeal=ph0; player.shield=sh0; updateHUD(); const t3=el?el.textContent:'';
+    ok('HUD buff chips（夜泣油／回復／盾印）', ok1 && ok2 && t3==='', 't1='+t1+' | t2='+t2+' | cleared='+(t3===''));
+  }
 
   // v0.59: 相片模式退出掣
   { const pe=document.getElementById('photoExit'); if(typeof PHOTO_ON!=='undefined' && PHOTO_ON) togglePhoto();
