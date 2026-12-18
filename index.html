@@ -729,7 +729,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.46.0 · 199 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.47.0 · 200 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1898,9 +1898,9 @@ cv.addEventListener('mouseup', e=>{ if(e.button===0)mouse.left=false; if(e.butto
 cv.addEventListener('contextmenu', e=>e.preventDefault());
 
 /* HUD 按鈕（滑鼠） */
-document.querySelectorAll('.sign').forEach(el=>{
+document.querySelectorAll('#signs .sign').forEach(el=>{
   el.style.pointerEvents='auto'; el.style.cursor='pointer';
-  el.addEventListener('click', ()=>{ if(G.mode==='play') castSign(el.dataset.sign); });
+  el.addEventListener('click', ()=>{ if(G.mode==='play' && el.dataset.sign) castSign(el.dataset.sign); });
 });
 document.getElementById('smithWBtn').addEventListener('click',()=>doUpgrade('weapon'));
 document.getElementById('smithABtn').addEventListener('click',()=>doUpgrade('armor'));
@@ -2265,6 +2265,7 @@ function drinkPotion(){
 /* ---- 法印 ---- */
 function castSign(name){
   const s=signs[name];
+  if(!s) return;
   if(G.mode!=='play'||player.dead||s.cd>0) return;
   if(player.stam<s.cost){ toast('精力不足'); return; }
   player.stam-=s.cost; s.cd=s.max;
@@ -6822,6 +6823,16 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.47: 法印 HUD 與觸控 .tbtn.sign 共用 class 嘅 click 衝突（fuzz seed 303 發現）
+  { const m0=G.mode; G.mode='play'; const cd0={igni:signs.igni.cd,aard:signs.aard.cd,quen:signs.quen.cd}, st0=player.stam;
+    signs.igni.cd=0; signs.aard.cd=0; signs.quen.cd=0; player.stam=100;
+    let threw=false; try{ document.querySelector('.tbtn[data-act="igni"]').click(); }catch(e){ threw=true; }
+    const tNoThrow=!threw && G.fxIgnis===0;
+    let hudOk=false; try{ document.querySelector('#signs .sign[data-sign="aard"]').click(); hudOk=G.fxAard>0; }catch(e){}
+    signs.igni.cd=cd0.igni; signs.aard.cd=cd0.aard; signs.quen.cd=cd0.quen; player.stam=st0; G.mode=m0;
+    ok('觸控法印唔會誤觸隱藏 .sign click', tNoThrow && hudOk, 'touchNoThrow='+tNoThrow+' hudAard='+hudOk);
+  }
 
   // v0.46: 標題選單＋日誌本局歷程
   { const tm=[...document.querySelectorAll('#titleMenu .tmbtn')]; const m0=G.mode; G.mode='title';
