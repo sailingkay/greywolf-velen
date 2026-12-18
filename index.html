@@ -696,7 +696,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.40.0 · 194 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.41.0 · 195 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3227,6 +3227,18 @@ function doLoad(n){
   }
 }
 function doDel(n){ clearSave(n); renderSavePanel(); toast('已刪除存檔 '+n); }
+
+/* ---- v0.41：切換分頁／關閉頁面前自動存檔（避免冇等 20 秒自動存檔就唔見進度） ---- */
+function saveOnLeave(){
+  try{
+    if(typeof SETTINGS!=='undefined' && SETTINGS.autosave===false) return false;
+    if(!G || (G.mode!=='play' && G.mode!=='dialog')) return false;
+    if(player && player.dead) return false;
+    saveGame();
+    return true;
+  }catch(e){ return false; }
+}
+
 
 /* ---- v0.27：存檔碼匯出／匯入（WW1- base64url JSON） ---- */
 function encodeSaveCode(raw){
@@ -6737,6 +6749,18 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.41: 切換分頁／離開頁面自動存檔
+  { const prevSlot=CUR_SLOT, av0=SETTINGS.autosave, dead0=player.dead; setSlot(1); SETTINGS.autosave=true; player.dead=false; const saveSnap=storageGet(1), g0=G.gold, m0=G.mode; G.mode='play'; G.gold=987; clearSave(1);
+    let hiddenBefore=null; try{ hiddenBefore=Object.getOwnPropertyDescriptor(Document.prototype,'hidden')||Object.getOwnPropertyDescriptor(document,'hidden'); }catch(e){}
+    try{ Object.defineProperty(document,'hidden',{value:true,configurable:true}); }catch(e){}
+    document.dispatchEvent(new Event('visibilitychange'));
+    let saved=false; try{ saved=JSON.parse(storageGet(1)).gold===987; }catch(e){}
+    try{ if(hiddenBefore) Object.defineProperty(document,'hidden',hiddenBefore); else Object.defineProperty(document,'hidden',{value:false,configurable:true}); }catch(e){}
+    if(saveSnap!=null) storageSet(saveSnap,1); else clearSave(1);
+    G.gold=g0; G.mode=m0; player.dead=dead0; SETTINGS.autosave=av0; setSlot(prevSlot);
+    ok('切換分頁自動存檔', saved, 'saved='+saved);
+  }
+
   // v0.39: 觸控按鈕冷卻／藥水數量
   { const cd0=signs.igni.cd, p0=player.potions;
     signs.igni.cd=2.5; player.potions=2; updateHUD();
@@ -7464,6 +7488,12 @@ function uiBack(){
   const el=document.getElementById(id);
   if(el) el.addEventListener('pointerdown', e=>{ e.preventDefault(); uiConfirm(); });
 });
+
+// v0.41：分頁隱藏／離開頁面時自動存檔（只喺 play/dialog 且未開自動存檔關閉）
+try{
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveOnLeave(); });
+  window.addEventListener('pagehide', ()=>{ saveOnLeave(); });
+}catch(e){}
 
 // 讓 demo 截圖可以直接入場
 if(new URLSearchParams(location.search).get('deck')==='1' || detectSteamDeck()) applyDeckProfile(true);
