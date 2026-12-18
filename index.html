@@ -90,7 +90,8 @@
 
   /* ---------- Dialog ---------- */
   #dialog{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:54px;
-    background:linear-gradient(180deg,transparent 40%,rgba(3,4,6,.55));z-index:5}
+    background:linear-gradient(180deg,transparent 40%,rgba(3,4,6,.55));z-index:7}
+  #dialog .dpanel:focus{outline:none}
   .dpanel{width:860px;background:linear-gradient(180deg,rgba(14,18,23,.96),rgba(7,9,12,.97));
     border:1px solid rgba(200,162,74,.45);padding:20px 26px 18px;position:relative;
     box-shadow:0 20px 60px rgba(0,0,0,.7)}
@@ -406,8 +407,10 @@
   body.high-contrast .bar span{color:#fff}
   body.high-contrast .tver{color:#d8cfb8}
   body.high-contrast .pname{color:#fff}
-  body.photo #hud{opacity:0 !important}
-  body.photo #title{opacity:0 !important}
+  body.photo #hud{opacity:0 !important;pointer-events:none !important}
+  body.photo #hud *{pointer-events:none !important}
+  body.photo #title{opacity:0 !important;pointer-events:none !important}
+  body.photo #title *{pointer-events:none !important}
   #photoExit{display:none;position:absolute;right:24px;top:22px;z-index:9;pointer-events:auto;cursor:pointer;align-items:center;justify-content:center;
     min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(200,162,74,.55);background:rgba(8,12,16,.82);color:#f0d9a0;
     font-family:"Microsoft JhengHei",sans-serif;font-size:12px;letter-spacing:2px;text-shadow:0 1px 3px #000}
@@ -715,7 +718,7 @@
       <div class="invHint">ESC 關閉 · 成就即時解鎖並記錄</div>
     </div>
   <div id="dialog" class="hidden">
-    <div class="dpanel" role="dialog" aria-modal="true" aria-labelledby="dName" aria-describedby="dText">
+    <div class="dpanel" role="dialog" aria-modal="true" aria-labelledby="dName" aria-describedby="dText" tabindex="-1">
       <img id="dPortrait" class="dportrait" alt="">
       <div class="dname" id="dName"></div>
       <div class="dtext" id="dText" aria-live="polite"></div>
@@ -759,7 +762,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.67.0 · 211 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.68.0 · 211 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1881,6 +1884,14 @@ addEventListener('keydown', e=>{
     if(e.code==='Escape' && typeof closeControls==='function') closeControls();
     return;
   }
+  // v0.68：對話開啟時 Tab 只喺選項之間循環（focus trap）；背景唔可以 Tab 到
+  if(G.mode==='dialog' && e.code==='Tab' && typeof dialogTabNav==='function' && dialogTabNav(e)) return;
+  // v0.68：焦點喺按鈕／連結（標題選單、設定、對話選項…）時，Enter／Space 交由原生 button activation；
+  // 之前全局 uiConfirm 會搶咗 Enter（同時 native click 又 fire），Space 又被 preventDefault 擋住。
+  { const ae=document.activeElement;
+    const isCtl=ae && ae!==document.body && (ae.tagName==='BUTTON' || ae.tagName==='A' || ae.tagName==='SUMMARY' || ae.getAttribute('role')==='button');
+    if(isCtl && (e.code==='Enter' || e.code==='NumpadEnter' || e.code==='Space')) return;
+  }
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
   let code=e.code;
   if(code==='ShiftRight') code='ShiftLeft';
@@ -2994,6 +3005,18 @@ function showDialog(name, lines, options){
   else { pic.classList.remove('on'); }
   renderDialog();
   document.getElementById('dialog').classList.remove('hidden');
+  // v0.68：焦點移入對話（第一個選項），避免 Tab／Enter 走咗去背景
+  try{ const f=document.querySelector('#dOpts .dopt'); if(f) f.focus({preventScroll:true}); }catch(e){}
+}
+function dialogTabNav(e){
+  const d=G.dialog; if(!d||!d.options||!d.options.length) return false;
+  const opts=[...document.querySelectorAll('#dOpts .dopt')]; if(!opts.length) return false;
+  let i=opts.indexOf(document.activeElement); if(i<0) i=(d.sel||0);
+  i=(i+(e.shiftKey?-1:1)+opts.length)%opts.length;
+  d.sel=i;
+  opts.forEach((b,j)=>{ b.classList.toggle('sel',j===i); b.setAttribute('aria-current', j===i?'true':'false'); });
+  try{ opts[i].focus({preventScroll:true}); }catch(er){ try{ opts[i].focus(); }catch(e2){} }
+  e.preventDefault(); return true;
 }
 function renderDialog(){
   const d=G.dialog; if(!d) return;
@@ -3014,7 +3037,9 @@ function dialogKeyNav(code){
   const d=G.dialog; if(!d||!d.options||!d.options.length) return false;
   if(code==='ArrowDown'||code==='ArrowUp'){
     d.sel=((d.sel||0)+(code==='ArrowDown'?1:-1)+d.options.length)%d.options.length;
-    renderDialog(); return true;
+    renderDialog();
+    try{ const f=document.querySelectorAll('#dOpts .dopt')[d.sel]; if(f) f.focus({preventScroll:true}); }catch(e){}
+    return true;
   }
   if(code==='Enter'||code==='Space'){ chooseOption(d.sel||0); return true; }
   return false;
@@ -3025,6 +3050,7 @@ function chooseOption(i){
   d.options[i].act();
 }
 function closeDialog(){
+  try{ const ae=document.activeElement; if(ae && ae.closest && ae.closest('#dialog') && typeof ae.blur==='function') ae.blur(); }catch(e){}
   G.dialog=null; document.getElementById('dialog').classList.add('hidden');
   if(G.mode==='dialog') G.mode='play';
 }
@@ -3848,7 +3874,7 @@ function update(dt){
   else if(dist(player,runePos)<105) promptText=IK+'　調查石碑';
   else if(near) promptText=IK+'　與'+near.name+'對話';
   else if(TRAVEL.some(p=>dist(player,p)<100)) promptText=IK+'　路牌（快速旅行）';
-  if(promptText){ pr.textContent=promptText; pr.classList.add('on'); }
+  if(promptText){ if(pr.textContent!==promptText) pr.textContent=promptText; pr.classList.add('on'); }
   else pr.classList.remove('on');
 
   // 敵人
@@ -5826,6 +5852,8 @@ function setTouchMode(on){
 }
 function touchAct(act){
   if(!Touch.active && !Touch.forced) return false;
+  // v0.68：觸控動作只喺 play 模式（對話／面板／相片模式／死亡時唔可以偷跑翻滾、藥水、法印…）
+  if(typeof G!=='undefined' && (G.mode!=='play' || (typeof player!=='undefined' && player.dead))) return false;
   try{
     switch(act){
       case 'fast': attack('fast'); break;
@@ -7685,6 +7713,7 @@ function applyNgCarry(ngNext, carry){
     try{ applyGear(); }catch(e){}
     player.hp=player.maxHp;
   }
+  if(typeof updateQuestUI==='function'){ try{ updateQuestUI(); }catch(e){} }
   return G.ng;
 }
 function startNgPlus(){
@@ -7695,25 +7724,36 @@ function startNgPlus(){
   startGame(true, {ng:ngNext, carry});
 }
 /* ---- v0.64：新遊戲二次確認（避免一按／一鍵清走存檔） ---- */
-let NEWGAME_ARM=0;
-function resetNewGameLabel(){ try{ const b=document.querySelector('#titleMenu .tmbtn[data-tm="new"]'); if(b){ b.textContent='新遊戲'; b.classList.remove('armed'); } }catch(e){} }
-function confirmNewGame(){
+let NEWGAME_ARM=0, NEWGAME_KIND='';
+function clearArmLabels(){
+  try{
+    const b=document.querySelector('#titleMenu .tmbtn[data-tm="new"]'); if(b){ b.textContent='新遊戲'; b.classList.remove('armed'); }
+    const g=document.getElementById('tmNgPlus'); if(g){ g.classList.remove('armed'); }
+    if(typeof refreshTitleMenu==='function') refreshTitleMenu();
+  }catch(e){}
+}
+function resetNewGameLabel(){ NEWGAME_ARM=0; NEWGAME_KIND=''; clearArmLabels(); }
+function confirmTitleAction(kind){
   try{
     const now=Date.now();
-    const armed=NEWGAME_ARM>0 && (now-NEWGAME_ARM)<2600;
+    const armed=NEWGAME_ARM>0 && (now-NEWGAME_ARM)<2600 && NEWGAME_KIND===kind;
     if(!hasSave() || armed){
-      NEWGAME_ARM=0; resetNewGameLabel();
-      clearSave(); startGame(true);
+      NEWGAME_ARM=0; NEWGAME_KIND=''; clearArmLabels();
+      if(kind==='ngplus') startNgPlus(); else { clearSave(); startGame(true); }
       return true;
     }
-    NEWGAME_ARM=now;
-    const b=document.querySelector('#titleMenu .tmbtn[data-tm="new"]');
-    if(b){ b.textContent='再按一次清檔'; b.classList.add('armed'); }
-    if(typeof toast==='function') toast('清除存檔？','2.5 秒內再按一次「新遊戲」或 N 確認');
-    setTimeout(()=>{ try{ if(NEWGAME_ARM===now){ NEWGAME_ARM=0; resetNewGameLabel(); } }catch(e){} }, 2600);
+    clearArmLabels();
+    NEWGAME_ARM=now; NEWGAME_KIND=kind;
+    const sel = kind==='ngplus' ? '#tmNgPlus' : '#titleMenu .tmbtn[data-tm="new"]';
+    const b=document.querySelector(sel);
+    if(b){ b.textContent = kind==='ngplus' ? '再按一次輪迴' : '再按一次清檔'; b.classList.add('armed'); }
+    if(typeof toast==='function') toast(kind==='ngplus' ? '開始新遊戲+？' : '清除存檔？', kind==='ngplus' ? '會清除當前存檔；2.5 秒內再按一次「新遊戲+」確認' : '2.5 秒內再按一次「新遊戲」或 N 確認');
+    setTimeout(()=>{ try{ if(NEWGAME_ARM===now){ NEWGAME_ARM=0; NEWGAME_KIND=''; clearArmLabels(); } }catch(e){} }, 2600);
     return false;
-  }catch(e){ try{ clearSave(); startGame(true); }catch(er){} return true; }
+  }catch(e){ try{ if(kind==='ngplus') startNgPlus(); else { clearSave(); startGame(true); } }catch(er){} return true; }
 }
+function confirmNewGame(){ return confirmTitleAction('new'); }
+function confirmNgPlus(){ return confirmTitleAction('ngplus'); }
 function refreshTitleMenu(){
   try{
     const b=document.getElementById('tmNgPlus'); if(!b) return;
@@ -7855,6 +7895,9 @@ function restartGame(){
 
 /* ---- 共用「確認／返回」：鍵盤 Enter、手掣 A/Start、觸控點擊都行同一套 ---- */
 function uiConfirm(){
+  // v0.68：成就／手冊開住時，Enter／點背景先關面板，唔好喺後面開始遊戲
+  { const ap=document.getElementById('achPanel'); if(ap && ap.classList.contains('on')){ if(typeof closeAchievements==='function') closeAchievements(); return true; } }
+  if(typeof HELP_OPEN!=='undefined' && HELP_OPEN){ if(typeof closeHelp==='function') closeHelp(); return true; }
   if(G.mode==='title'){ startGame(false); return true; }
   if(G.mode==='prologue'){ endPrologue(); return true; }
   if(G.mode==='win'){ showEpilogue(); return true; }
@@ -7884,7 +7927,7 @@ try{
     // click 同時覆蓋：滑鼠、觸控、以及鍵盤 Tab→Enter／Space（native button click）
     b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
       if(a==='new'){ if(typeof confirmNewGame==='function'){ confirmNewGame(); } else { try{ clearSave(); }catch(er){} startGame(true); } }
-      else if(a==='ngplus'){ if(typeof startNgPlus==='function') startNgPlus(); }
+      else if(a==='ngplus'){ if(typeof confirmNgPlus==='function') confirmNgPlus(); else if(typeof startNgPlus==='function') startNgPlus(); }
       else if(a==='ach'){ if(typeof openAchievements==='function') openAchievements(); }
       else if(a==='help'){ if(typeof openHelp==='function') openHelp(); }
       else if(a==='settings'){ if(G.mode==='title' && typeof openSettings==='function') openSettings(); }
@@ -7897,7 +7940,7 @@ try{
   if(pe) pe.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); if(typeof togglePhoto==='function') togglePhoto(); });
 }catch(e){}
 // 觸控／滑鼠都可以點畫面開始、繼續、重試（純觸控機之前完全入唔到場）
-['title','prologue','over'].forEach(id=>{
+['title','prologue','over','epilogue'].forEach(id=>{
   const el=document.getElementById(id);
   if(el) el.addEventListener('pointerdown', e=>{ e.preventDefault(); uiConfirm(); });
 });
