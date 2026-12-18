@@ -72,7 +72,8 @@
   #bossbar{position:absolute;left:50%;top:100px;transform:translateX(-50%);width:470px;opacity:0;transition:opacity .3s}
   #bossbar.on{opacity:1}
   #bossbar .bname{text-align:center;font-family:Georgia,serif;font-size:14px;letter-spacing:3px;color:#e6d5ae;margin-bottom:5px;text-shadow:0 2px 8px #000}
-  #bossbar .bbar{height:9px;background:rgba(0,0,0,.6);border:1px solid rgba(200,162,74,.4)}
+  #bossbar .bbar{height:9px;background:rgba(0,0,0,.6);border:1px solid rgba(200,162,74,.4);position:relative}
+  #bossHp{position:absolute;right:2px;top:-15px;font-size:10.5px;color:#d8c7a0;letter-spacing:1px;text-shadow:0 1px 3px #000;white-space:nowrap}
   #bossbar .bbar i{display:block;height:100%;width:100%;background:linear-gradient(180deg,#7d1c2a,#3c0a10);transition:width .2s}
 
   #hurt{position:absolute;inset:0;pointer-events:none;opacity:0;
@@ -433,7 +434,7 @@
     <canvas id="minimap" width="206" height="134"></canvas>
     <div id="comboBox"><b id="comboNum">0</b><span>連擊</span></div>
 
-    <div id="bossbar"><div class="bname">水　鬼　婆</div><div class="bbar"><i id="bossFill"></i></div></div>
+    <div id="bossbar"><div class="bname">水　鬼　婆</div><div class="bbar"><i id="bossFill"></i><span id="bossHp"></span></div></div>
 
     <div id="signs">
       <div class="sign panel" data-sign="igni">
@@ -689,7 +690,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.36.0 · 190 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.37.0 · 192 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3193,7 +3194,7 @@ function renderSavePanel(){
     const row = document.createElement('div');
     row.className = 'slotRow' + (n===CUR_SLOT ? ' cur' : '');
     const meta = m
-      ? '<b>Lv '+m.level+'</b>　'+m.gold+' 克朗　任務 '+m.quest+'/7<br><span style="color:#8f8877">'+slotDate(m.ts)+'　HP '+m.hp+'/'+m.maxHp+'</span>'
+      ? '<b>Lv '+m.level+'</b>　'+m.gold+' 克朗　任務 '+m.quest+'/9<br><span style="color:#8f8877">'+slotDate(m.ts)+'　HP '+m.hp+'/'+m.maxHp+'</span>'
       : '<span class="empty">（空）</span>';
     row.innerHTML = '<div class="slotNo">'+n+'</div><div class="slotMeta">'+meta+'</div>';
     const btns = document.createElement('div'); btns.className = 'slotBtns';
@@ -3969,6 +3970,7 @@ function _buildMinimapStatic(w,h,sx,sy){
   for(const hut of huts) g.fillRect(hut.x*sx-hut.w*sx*.5, hut.y*sy-hut.h*sy*.5, hut.w*sx, hut.h*sy);
   g.fillStyle='#6b5a3a'; g.fillRect(mill.x*sx-3, mill.y*sy-3, 6, 6);
   g.fillStyle='#2f6b4a'; g.beginPath(); g.arc(nest.x*sx, nest.y*sy, 3, 0, TAU); g.fill();
+  g.fillStyle='rgba(232,201,116,.55)'; g.font='9px Georgia,serif'; g.fillText('N', 4, 11);
   return c;
 }
 function drawMinimap(){
@@ -3998,8 +4000,12 @@ function drawMinimap(){
     g.strokeStyle='#f0d9a0'; g.lineWidth=1.4;
     g.beginPath(); g.arc(target.x*sx, target.y*sy, 4+Math.sin(G.time*4)*1.5, 0, TAU); g.stroke();
   }
-  g.fillStyle='#f5efdd';
-  g.beginPath(); g.arc(player.x*sx, player.y*sy, 2.6, 0, TAU); g.fill();
+  // 玩家：朝向箭嘴＋外圈
+  { const px=player.x*sx, py=player.y*sy;
+    g.strokeStyle='rgba(245,239,221,.35)'; g.lineWidth=1; g.beginPath(); g.arc(px,py,5,0,TAU); g.stroke();
+    g.save(); g.translate(px,py); g.rotate(player.facing||0); g.fillStyle='#f5efdd';
+    g.beginPath(); g.moveTo(6,0); g.lineTo(-3,-3.4); g.lineTo(-1.2,0); g.lineTo(-3,3.4); g.closePath(); g.fill(); g.restore();
+  }
   g.strokeStyle='rgba(200,162,74,.45)'; g.lineWidth=1;
   g.strokeRect(.5,.5,w-1,h-1);
 }
@@ -5598,6 +5604,7 @@ function updateHUD(){
     const b=enemies.find(e=>e.type==='tombwisp'&&e.state!=='dead') || enemies.find(e=>e.type==='wispking'&&e.state!=='dead') || enemies.find(e=>e.type==='bogcrone'&&!e.side&&e.state!=='dead');
     if(b){
       _hudStyle('bossFill','width',Math.max(0,b.hp/b.maxHp*100)+'%');
+      _hudText(document.getElementById('bossHp'),'bossHp',Math.max(0,Math.ceil(b.hp))+' / '+b.maxHp);
       const bn=document.querySelector('#bossbar .bname');
       _hudText(bn,'bossName',b.type==='tombwisp'?'墓　中　妖　靈':(b.type==='wispking'?'夜　泣　王':'水　鬼　婆'));
     }
@@ -6744,6 +6751,19 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.37: 存檔任務進度 /9、Boss 血量數字
+  { const prev=CUR_SLOT, q0=G.quest, save3=storageGet(3); setSlot(3); G.mode='play'; G.quest=5; saveGame(3); renderSavePanel();
+    const txt=document.getElementById('saveList').textContent||'';
+    const nine=txt.indexOf('任務 5/9')>=0;
+    clearSave(3); if(save3!=null) storageSet(save3,3); else clearSave(3); setSlot(prev); G.quest=q0; G.mode='play';
+    ok('存檔任務進度顯示 /9', nine, nine?'found 5/9':'missing');
+  }
+  { const boss0=G.bossOn, m=spawnEnemy('tombwisp',0,0); m.hp=50; m.maxHp=430; m.state='chase'; enemies.push(m); G.bossOn=true; updateHUD();
+    const bt=document.getElementById('bossHp').textContent; const okB=bt==='50 / 430';
+    enemies=enemies.filter(x=>x!==m); G.bossOn=boss0; updateHUD();
+    ok('Boss 血條顯示數字', okB, bt);
+  }
 
   // v0.36: OS 無障礙偏好預設（首次可自動跟隨）
   { ok('還原動態／高對比跟 OS 偏好', DEFAULT_SETTINGS.reduceMotion===null && DEFAULT_SETTINGS.highContrast===null, 'reduce='+DEFAULT_SETTINGS.reduceMotion+' hc='+DEFAULT_SETTINGS.highContrast); }
