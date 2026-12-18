@@ -593,7 +593,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.20.1 · 151 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.20.2 · 164 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1484,6 +1484,7 @@ function resetGame(){
   player.inv={sword:null, armor:null, trophies:{}, fishOil:0};
 
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
+  G.transform=null;
   G.toastTimer=0; G.shake=0; G.hitStop=0; G.saveTimer=0; G.rain=0.55; G.clickFx=[]; G.music=0;
   G.diff = DIFFICULTIES[SETTINGS.difficulty]?SETTINGS.difficulty:'normal';
   G.story={truth:null, seal:null, hunterMet:false, locketFound:false, shrineDone:false};
@@ -1524,7 +1525,7 @@ function resetGame(){
   for(const p of horde) enemies.push(spawnEnemy('bogdweller', p[0], p[1]));
   enemies.push(spawnEnemy('bogcrone', nest.x+10, nest.y-30));
   const counter={};
-  for(const e of enemies){ counter[e.type]=(counter[e.type]||0)+1; e.uid=e.type+'_'+counter[e.type]; }
+  for(const e of enemies){ counter[e.type]=(counter[e.type]||0)+1; e.uid=e.type+'_'+counter[e.type]; if(e.type==='wisp' && e.x>2200 && e.x<2800 && e.y>1700 && e.y<2100) e.grave=true; }
 
   loot=[]; chestOpened=false; shrineActive=false; tombwispSpawned=false;
   projectiles=[]; particles=[]; texts=[]; decals=[]; hitRings=[]; G.combo=0; G.comboT=0;
@@ -1631,7 +1632,8 @@ function setBinding(action,code){
   reindexBindings(); saveBindings(); return true;
 }
 function setPadBinding(action,btn){
-  for(const k of ACTION_ORDER){ if(k!==action && PADBIND_BY_ACTION[k]===btn) delete PADBIND_BY_ACTION[k]; }
+  const old=PADBIND_BY_ACTION[action];
+  for(const k of ACTION_ORDER){ if(k!==action && PADBIND_BY_ACTION[k]===btn) PADBIND_BY_ACTION[k]=old; }
   PADBIND_BY_ACTION[action]=btn;
   saveBindings();
   if(typeof updatePadUI==='function') updatePadUI();
@@ -2042,10 +2044,11 @@ function checkLevel(){
   updateHUD();
 }
 
-function hurtPlayer(dmg, fromX, fromY){
+function hurtPlayer(dmg, fromX, fromY, preScaled){
   if(player.dead||G.mode!=='play') return;
   if(player.iframe>0) return;
-  dmg=dmg*diffCfg().enemyDmg;
+  // 敵人 e.dmg 生成／切難度時已乘過 enemyDmg（preScaled=true）；投射物等原始傷害先喺度乘一次
+  if(!preScaled) dmg=dmg*diffCfg().enemyDmg;
   if(player.shield>0){
     player.shield=0;
     floatText(player.x,player.y-34,'盾印吸收','#d8c27a');
@@ -2165,10 +2168,10 @@ function igniteNest(){
         8 回村長（最後選擇）/ 9 完結
    ========================================================= */
 function act1Cleared(){
-  return enemies.filter(e=>e.act1).every(e=>e.state==='dead');
+  return enemies.filter(e=>e.act1 && !e.pond).every(e=>e.state==='dead');
 }
 function wispsLeft(){
-  return enemies.filter(e=>e.type==='wisp'&&e.state!=='dead').length;
+  return enemies.filter(e=>e.type==='wisp' && e.grave && e.state!=='dead').length;
 }
 function checkQuestKills(){
   if(G.quest===1 && act1Cleared()){
@@ -2187,7 +2190,7 @@ function updateQuestUI(){
   if(!qt||!qo) return;
   let title='', obj='';
   if(G.quest===0){ title='霧沼的磨坊'; obj='找村長談談。'; }
-  else if(G.quest===1){ title='霧沼的磨坊'; obj='清除磨坊一帶的怪物。<br><b>'+enemies.filter(e=>e.act1&&e.state!=='dead').length+'</b> 隻怪物仍在。'; }
+  else if(G.quest===1){ title='霧沼的磨坊'; obj='清除磨坊一帶的怪物。<br><b>'+enemies.filter(e=>e.act1&&!e.pond&&e.state!=='dead').length+'</b> 隻怪物仍在。'; }
   else if(G.quest===2){ title='霧沼的磨坊'; obj='用 <b>炎印</b> 燒掉沼屍巢穴。'; }
   else if(G.quest===3){ title='莉婭的銅匣'; obj='沼婆身上有一隻銅匣，拾回它。'; }
   else if(G.quest===4){ title='莉婭的銅匣'; obj='把銅匣帶回去給漁夫。'; }
@@ -2259,10 +2262,11 @@ function elderDialog(){
 function acceptQuest(paid){
   G.quest=1;
   closeDialog();
-  toast('接受委託：霧沼的磨坊','前往舊磨坊，清除沼屍');
+  if(paid){ G.gold+=150; AudioFX.coin(); updateHUD(); }
+  toast('接受委託：霧沼的磨坊', paid?'已收 150 克朗訂金——前往舊磨坊清除沼屍':'前往舊磨坊，清除沼屍');
+  checkQuestKills();
   updateQuestUI();
   saveGame();
-  if(paid) G.gold+=0;
 }
 function fisherDialog(){
   if(G.quest<3){
@@ -2351,8 +2355,6 @@ function interact(){
   if(claw){ clawInteract(claw); return; }
   if(dist(player,runePos)<105){ runeDialog(); return; }
   if(G.pond.stage===1 && G.pond.killed>=3 && !G.pond.nest && dist(player,pondNestPos)<110){ toast('用炎印燒掉巢穴','按 '+hudKey('igni','Digit1')+' 施放炎印'); return; }
-  const spNow=TRAVEL.find(p=>dist(player,p)<100);
-  if(spNow){ openTravel(); return; }
   if(dist(player,boardPos)<92){ boardInteract(); return; }
   if(!chestOpened && dist(player,chestPos)<95){ openChest(); return; }
   if(G.quest===6 && dist(player,shrinePos)<95){ shrineInteract(); return; }
@@ -2372,6 +2374,8 @@ function interact(){
       return;
     }
   }
+  const spNow=TRAVEL.find(p=>dist(player,p)<100);
+  if(spNow){ openTravel(); return; }
   if(G.quest===2 && dist(player,nest)<110){
     toast('需要用炎印點燃','按 '+hudKey('igni','Digit1')+' 施放炎印');
     return;
@@ -2403,8 +2407,8 @@ function pickupLoot(l){
     toast('取得：'+(it?it.name:l.item));
   } else if(l.item==='locket'){
     G.story.locketFound=true;
-    if(G.quest>=2 && G.quest<=3) G.quest=4;
-    toast('取得：莉婭的銅匣','帶回去給漁夫');
+    if(G.quest===3) G.quest=4;
+    toast('取得：莉婭的銅匣', G.quest===2?'先燒掉巢穴，再帶回去給漁夫':'帶回去給漁夫');
     updateQuestUI();
   } else if(l.item==='heart'){
     toast('取得：夜泣之心','回去找村長');
@@ -2582,7 +2586,7 @@ function spawnPondDrowners(){
   for(const s of spots){
     if(enemies.some(e=>e.pond && e.state!=='dead' && Math.hypot(e.x-s[0],e.y-s[1])<70)) continue;
     const e=spawnEnemy('bogdweller', s[0]+rand(-18,18), s[1]+rand(-18,18));
-    e.pond=true; e.aggro=true; e.uid='pond_'+(n++);
+    e.pond=true; e.act1=false; e.aggro=true; e.uid='pond_'+(n++);
     enemies.push(e);
   }
 }
@@ -2851,6 +2855,11 @@ function saveGame(slot){
     flashSave();
   }catch(e){}
 }
+function ensureCuredHusband(){
+  if(G.were && G.were.outcome==='cured' && !npcs.some(n=>n.id==='husband')){
+    npcs.push(makeNPC('husband','艾蓮的丈夫', wereLair.x, wereLair.y+10, '#6a5a4a'));
+  }
+}
 function loadGame(slot){
   let raw=storageGet(slot||CUR_SLOT);
   const cs=slot||CUR_SLOT;
@@ -2858,11 +2867,12 @@ function loadGame(slot){
   if(!raw) return false;
   let d; try{ d=JSON.parse(raw); }catch(e){ return false; }
   resetGame();
-  if(d.diff) setDifficulty(d.diff,{silent:true,noRescale:true});
+  if(d.diff) setDifficulty(d.diff,{silent:true});
   G.level=d.level||1; G.xp=d.xp||0; G.gold=d.gold||0; G.quest=d.quest||0; G.kills=d.kills||0;
   if(d.story) G.story=Object.assign({truth:null,seal:null,hunterMet:false,locketFound:false,shrineDone:false}, d.story);
   if(d.side) G.side=Object.assign({stage:0,cr:0,bogcrone:false}, d.side);
   if(d.were) G.were=Object.assign({stage:0,marks:0,outcome:null}, d.were);
+  ensureCuredHusband();
   if(d.travel){ G.travel=Object.assign({unlocked:['village'],last:'village'}, d.travel); }
   if(!G.travel.unlocked.includes('village')) G.travel.unlocked.push('village');
   if(d.pond){ G.pond=Object.assign({stage:0,killed:0,nest:false}, d.pond); }
@@ -3172,7 +3182,7 @@ function showEnding(kind){
   document.getElementById('overStats').innerHTML=
     e.b + '<br><br>擊殺　<b>'+G.kills+'</b>　·　等級　<b>LV '+G.level+'</b>　·　報酬　<b>'+G.gold+' 克朗</b><br>'+
     '選擇　<b>'+choice+'</b>　·　夜泣之心　<b>'+seal+'</b>';
-  document.getElementById('over').classList.remove('hidden');
+  document.getElementById('over').classList.remove('hidden');  if(typeof checkAchievements==='function') checkAchievements();
 }
 
 /* ===== 10. 粒子 / 浮字 ===== */
@@ -3203,9 +3213,11 @@ function hideEpilogue(){
 }
 function beginCureTransform(w){
   if(!w) return;
+  w.hp=0; w.state='dead'; w.deadT=0;
+  // 先寫入結局狀態再存檔：動畫途中 reload／轉槽都唔會重生狼人或漏成就
+  G.were.outcome='cured'; G.were.stage=3;
   G.transform={x:w.x, y:w.y, t:0, dur:1.9};
   G.flash=0.7; G.shake=16;
-  w.hp=0; w.state='dead'; w.deadT=0;
   for(let i=0;i<50;i++) spawnParticle(w.x+rand(-20,20), w.y-24, rand(-90,90), rand(-150,20), rand(.5,1.2), rand(2,5), 'rgba(200,220,255,.75)', 30, true);
   toast('詛咒解除中…','');
   updateQuestUI(); saveGame();
@@ -3244,6 +3256,7 @@ function floatText(x,y,txt,color){
 /* ---- part-11.js · 11. 更新 ---- */
 function update(dt){
   if(typeof CONTROLS_OPEN!=='undefined' && CONTROLS_OPEN){ G.time+=dt; return; }
+  if(typeof RUMBLE_OPEN!=='undefined' && RUMBLE_OPEN){ G.time+=dt; return; }
   G.time+=dt;
   if(G.hitStop>0){ G.hitStop-=dt; }
   const scale = G.hitStop>0?0.22:1;
@@ -3284,7 +3297,7 @@ function update(dt){
     if(G.transform.t>=G.transform.dur){
       const tf=G.transform; G.transform=null;
       G.were.outcome='cured'; G.were.stage=3;
-      npcs.push(makeNPC('husband','艾蓮的丈夫', tf.x, tf.y+10, '#6a5a4a'));
+      if(typeof ensureCuredHusband==='function') ensureCuredHusband();
       toast('詛咒解除','狼人變返人形');
       updateQuestUI(); saveGame();
     }
@@ -3409,8 +3422,8 @@ function update(dt){
   else if(G.were.stage===1 && props.some(p=>p.kind==='claw' && !p.taken && dist(player,p)<72)) promptText=IK+'　調查爪痕';
   else if(G.were.stage===2 && !G.were.outcome && enemies.some(e=>e.type==='werewolf' && e.state!=='dead' && dist(player,e)<95)) promptText=IK+'　與狼人對峙';
   else if(dist(player,runePos)<105) promptText=IK+'　調查石碑';
-  else if(TRAVEL.some(p=>dist(player,p)<100)) promptText=IK+'　路牌（快速旅行）';
   else if(near) promptText=IK+'　與'+near.name+'對話';
+  else if(TRAVEL.some(p=>dist(player,p)<100)) promptText=IK+'　路牌（快速旅行）';
   if(promptText){ pr.textContent=promptText; pr.classList.add('on'); }
   else pr.classList.remove('on');
 
@@ -3496,9 +3509,9 @@ function updateEnemies(d){
         e.hitDone=true;
         // 命中判定
         if(e.type==='bogcrone'||e.type==='tombwisp'){ // 近戰
-          if(dist(e,player)<e.range+player.r) hurtPlayer(e.dmg,e.x,e.y);
+          if(dist(e,player)<e.range+player.r) hurtPlayer(e.dmg,e.x,e.y,true);
         } else if(dist(e,player)<e.range+player.r+6){
-          hurtPlayer(e.dmg,e.x,e.y);
+          hurtPlayer(e.dmg,e.x,e.y,true);
         }
       }
       if(e.t>=e.windup+.18){ e.state='chase'; e.cd=e.cdMax; }
@@ -5093,7 +5106,7 @@ function touchAct(act){
   try{
     switch(act){
       case 'fast': attack('fast'); break;
-      case 'heavy': attack('heavy'); break;
+      case 'heavy': attack('strong'); break;
       case 'dodge':
         dodgeToward(player.x+Math.cos(player.facing)*90, player.y+Math.sin(player.facing)*90); break;
       case 'igni': case 'aard': case 'quen': castSign(act); break;
@@ -5110,10 +5123,12 @@ function touchAct(act){
   try{
     const q = new URLSearchParams(location.search);
     Touch.forced = q.get('touch')==='1';
-    on = Touch.forced || ('ontouchstart' in window) || ((navigator.maxTouchPoints||0) > 0);
+    // 只喺真正觸控為主流輸入（coarse pointer）時自動開；觸控筆電由 pointerdown(touch) 首次觸碰才開
+    on = Touch.forced || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && (('ontouchstart' in window) || ((navigator.maxTouchPoints||0) > 0)));
   }catch(e){}
   setTouchMode(on);
 
+  try{ window.addEventListener('touchstart', ()=>{ if(!Touch.active){ setTouchMode(true); } }, {passive:true, once:true}); }catch(e){}
   const stick = document.getElementById('stick');
   const knob  = document.getElementById('knob');
   if(!stick || !knob) return;
@@ -6161,6 +6176,119 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.20.2: 戰鬥審計回歸（任務卡死／難度／狼人存檔／互動／成就／觸控／手掣）
+  {
+    const saveSnap=storageGet(1), questSnap=G.quest, goldSnap=G.gold, states=enemies.map(e=>e.state);
+    // (a) 清完 act1 先接委託 → 自動推進 quest 2
+    for(const e of enemies){ if(e.act1 && !e.pond) e.state='dead'; }
+    G.quest=0; acceptQuest(false);
+    const autoAdv=G.quest===2;
+    ok('完成後接委託唔會卡死', autoAdv, 'quest='+G.quest);
+    // (b) 長者訂金 150
+    enemies.forEach((e,i)=>{ e.state=states[i]; });
+    G.quest=0; const g0=G.gold; G.gold=0; acceptQuest(true); const paidOk=G.gold===150 && G.quest===1;
+    ok('長者訂金 150 克朗', paidOk, 'gold='+G.gold+' quest='+G.quest);
+    // (c) 池塘沼屍唔計入 act1
+    G.pond.stage=1; const before=enemies.length; spawnPondDrowners();
+    const added=enemies.slice(before); const pondOk=added.length===3 && added.every(e=>e.pond && e.act1===false);
+    for(const e of added){ e.state='dead'; } enemies=enemies.filter(e=>added.indexOf(e)<0); G.pond.stage=0;
+    ok('池塘沼屍唔計入磨坊', pondOk, 'added='+added.length+' act1='+added.map(e=>e.act1).join(','));
+    G.quest=questSnap; G.gold=goldSnap; if(saveSnap!=null) storageSet(saveSnap,1); else clearSave(1);
+  }
+  {
+    const hp0=player.hp, if0=player.iframe, sh0=player.shield, diff0=G.diff;
+    setDifficulty('hard',{silent:true,noRescale:true}); const hard=spawnEnemy('bogdweller',0,0);
+    player.hp=100; player.iframe=0; player.shield=0; hurtPlayer(hard.dmg,hard.x,hard.y,true); const hardDrop=100-player.hp;
+    setDifficulty('easy',{silent:true,noRescale:true}); const easy=spawnEnemy('bogdweller',0,0);
+    player.hp=100; player.iframe=0; player.shield=0; hurtPlayer(easy.dmg,easy.x,easy.y,true); const easyDrop=100-player.hp;
+    player.hp=100; player.iframe=0; player.shield=0; hurtPlayer(10,hard.x,hard.y); const rawDrop=100-player.hp;
+    ok('難度近戰傷害只乘一次', Math.abs(hardDrop-12)<.01 && Math.abs(easyDrop-4.8)<.01 && Math.abs(rawDrop-6)<.01, 'hard='+hardDrop+' easy='+easyDrop+' rawEasy='+rawDrop);
+    setDifficulty(diff0,{silent:true,noRescale:true}); player.hp=hp0; player.iframe=if0; player.shield=sh0;
+  }
+  {
+    // 讀檔：場上初始敵人要跟存檔難度重縮放
+    const d0=G.diff;
+    setDifficulty('hard',{silent:true,noRescale:true}); G.mode='play'; saveGame(2);
+    setDifficulty('normal',{silent:true,noRescale:true}); loadGame(2);
+    const ds=enemies.filter(e=>e.type==='bogdweller'&&e.state!=='dead').map(e=>e.maxHp);
+    const allHard=ds.length>0 && ds.every(h=>h===49);
+    ok('讀檔後場上敵人跟難度', allHard && G.diff==='hard', 'bogdwellers='+ds.slice(0,5).join(',')+' diff='+G.diff);
+    setDifficulty('normal',{silent:true,noRescale:true}); setSlot(1); G.mode='play';
+  }
+  {
+    // 狼人痊癒：存檔即時寫入 cured，reload 後丈夫 NPC 可重建
+    const saveSnap=storageGet(1), wereSnap=JSON.parse(JSON.stringify(G.were)), npcSnap=npcs.slice();
+    G.were={stage:2,marks:3,outcome:null}; G.transform=null; G.mode='play';
+    beginCureTransform({x:wereLair.x,y:wereLair.y});
+    let persisted=null; try{ persisted=JSON.parse(storageGet(1)); }catch(e){}
+    const persistedOk=!!persisted && persisted.were && persisted.were.outcome==='cured' && persisted.were.stage===3;
+    G.transform=null; npcs=npcs.filter(n=>n.id!=='husband'); ensureCuredHusband();
+    const husband=npcs.find(n=>n.id==='husband');
+    const rebuilt=!!husband && Math.abs(husband.x-wereLair.x)<1;
+    ok('狼人痊癒中途 reload 安全', persistedOk && rebuilt, 'persisted='+persistedOk+' husband='+rebuilt);
+    G.were=wereSnap; npcs=npcSnap; G.transform=null; if(saveSnap!=null) storageSet(saveSnap,1); else clearSave(1); G.mode='play';
+  }
+  {
+    // 互動：NPC 優先於路牌
+    const px=player.x, py=player.y, mode0=G.mode, st0=G.pond.stage;
+    G.pond.stage=0; G.mode='play'; player.x=1150; player.y=2340; interact();
+    const dlg=G.mode==='dialog' && G.dialog && /阿珍/.test(G.dialog.name||'');
+    if(G.mode==='dialog') closeDialog();
+    player.x=px; player.y=py; G.mode=mode0; G.pond.stage=st0;
+    ok('NPC 優先於路牌', dlg, 'dialog='+dlg);
+  }
+  {
+    const alive=enemies.filter(e=>e.type==='wisp'&&e.state!=='dead');
+    const grave=alive.filter(e=>e.grave);
+    ok('墓園夜泣計數只計墓園', grave.length===3 && wispsLeft()===3 && alive.length>grave.length, 'grave='+grave.length+' counted='+wispsLeft()+' totalWraiths='+alive.length);
+  }
+  {
+    // 銅匣先拾後燒：quest 2 拾匣唔會跳過燒巢
+    const saveSnap=storageGet(1), q0=G.quest, lf=G.story.locketFound, px=player.x, py=player.y;
+    G.quest=2; G.story.locketFound=false; G.mode='play';
+    loot.push({x:player.x,y:player.y,item:'locket',bob:0}); pickupLoot(loot[loot.length-1]);
+    const stayed=G.quest===2 && G.story.locketFound===true;
+    igniteNest(); const jumped=G.quest===4;
+    ok('銅匣先拾後燒', stayed && jumped, 'stayed='+stayed+' afterBurn='+G.quest);
+    G.quest=q0; G.story.locketFound=lf; player.x=px; player.y=py; if(saveSnap!=null) storageSet(saveSnap,1); else clearSave(1);
+  }
+  {
+    // 守夜人成就：showEnding 即時檢查，唔靠 1.2 秒 tick
+    const achSnap=JSON.stringify(G.ach.unlocked||{}), lsSnap=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
+    const quest0=G.quest, truth0=G.story.truth, seal0=G.story.seal, mode0=G.mode;
+    G.ach={unlocked:{}}; G.quest=9; G.story.truth=true; G.story.seal=false; G.achT=0;
+    showEnding('keep');
+    const keeper=achUnlocked('keeper');
+    document.getElementById('over').classList.add('hidden');
+    G.quest=quest0; G.story.truth=truth0; G.story.seal=seal0; G.mode=mode0; G.ach={unlocked:JSON.parse(achSnap)};
+    try{ if(lsSnap===null) localStorage.removeItem(ACH_KEY); else localStorage.setItem(ACH_KEY, lsSnap); }catch(e){}
+    ok('守夜人成就即時解鎖', keeper, 'keeper='+keeper);
+  }
+  {
+    // 觸控重斬＝strong
+    const st0=player.stam, atk0=player.atk, cd0=player.atkCd, t0=Touch.forced;
+    Touch.forced=true; player.stam=100; player.atk=null; player.atkCd=0; player.dodge=0;
+    touchAct('heavy'); const strong=!!player.atk && player.atk.kind==='strong' && player.stam===78;
+    Touch.forced=t0; player.stam=st0; player.atk=atk0; player.atkCd=cd0;
+    ok('觸控重斬＝重攻擊', strong, 'atk='+(player.atk?player.atk.kind:'null'));
+  }
+  {
+    // 手掣重映射：交換而非刪除，reload 後兩個動作仍然唯一
+    const pbSnap=Object.assign({},PADBIND_BY_ACTION);
+    setPadBinding('dodge',0);
+    const swapped=PADBIND_BY_ACTION.dodge===0 && PADBIND_BY_ACTION.attack===1;
+    loadBindings(1); const reloaded=PADBIND_BY_ACTION.dodge===0 && PADBIND_BY_ACTION.attack===1 && PADBIND_BY_ACTION.strong===2;
+    for(const k in PADBIND_BY_ACTION) delete PADBIND_BY_ACTION[k];
+    Object.assign(PADBIND_BY_ACTION,pbSnap); saveBindings();
+    ok('手掣重映射交換保持唯一', swapped && reloaded, 'swapped='+swapped+' reloaded='+reloaded);
+  }
+  {
+    openRumblePanel(); const opened=typeof RUMBLE_OPEN!=='undefined' && RUMBLE_OPEN;
+    const handled=uiBack(); const closed=!RUMBLE_OPEN && !document.getElementById('rumblePanel').classList.contains('on');
+    closeRumblePanel();
+    ok('Esc 優先關閉震動編輯器', opened && handled===true && closed, 'opened='+opened+' closed='+closed);
+  }
+
   SETTINGS=Object.assign({}, DEFAULT_SETTINGS); saveSettings(); applySettings(); loadBindings();
 
   // 戰鬥
@@ -6527,6 +6655,7 @@ function uiConfirm(){
   return false;
 }
 function uiBack(){
+  if(typeof RUMBLE_OPEN!=='undefined' && RUMBLE_OPEN){ closeRumblePanel(); return true; }
   if(document.getElementById('achPanel') && document.getElementById('achPanel').classList.contains('on')){ closeAchievements(); return true; }
   if(G.mode==='inventory'){ toggleInventory(); return true; }
   if(G.mode==='journal'){ toggleJournal(); return true; }
