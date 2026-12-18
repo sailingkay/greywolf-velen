@@ -554,6 +554,7 @@
       <div class="setRow"><span>視覺震動提示</span><input id="setA11yCue" type="checkbox"></div>
       <div class="setRow"><span>減少動態效果（無障礙）</span><input id="setReduceMotion" type="checkbox"></div>
       <div class="setRow"><span>高對比模式</span><input id="setHighContrast" type="checkbox"></div>
+      <div class="setRow"><span>低特效模式（流暢優先）</span><input id="setLowFx" type="checkbox"></div>
       <div class="setRow"><span>按鍵／手掣重映射</span><button id="btnControls" class="setBtn">設定…</button></div>
       <div class="bindFoot"><button id="setClose" class="setBtn">關閉</button></div>
       <div class="invHint">ESC 關閉 · 設定會記住</div>
@@ -671,7 +672,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.28.0 · 181 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.29.0 · 182 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1462,7 +1463,7 @@ try{ CUR_SLOT = Math.min(SLOT_COUNT, Math.max(1, parseInt(localStorage.getItem(S
 
 /* ---- v0.10：設定 ---- */
 const SETTINGS_KEY = 'whitewolf_settings';
-const DEFAULT_SETTINGS = { music:0.9, dirs:true, autosave:true, rumble:0.7, padTheme:'auto', difficulty:'normal', reduceMotion:null, highContrast:false };
+const DEFAULT_SETTINGS = { music:0.9, dirs:true, autosave:true, rumble:0.7, padTheme:'auto', difficulty:'normal', reduceMotion:null, highContrast:false, lowFx:false };
 const DIFFICULTIES = {
   easy:  {name:'簡單', enemyHp:0.75, enemyDmg:0.6, hint:'敵人較弱、傷害較低，適合睇故事'},
   normal:{name:'普通', enemyHp:1,    enemyDmg:1,   hint:'原設計平衡'},
@@ -1534,6 +1535,7 @@ function loadSettings(){
   return SETTINGS;
 }
 function reducedMotion(){ try{ return typeof SETTINGS!=='undefined' && !!SETTINGS.reduceMotion; }catch(e){ return false; } }
+function lowFx(){ try{ return typeof SETTINGS!=='undefined' && !!SETTINGS.lowFx; }catch(e){ return false; } }
 function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }catch(e){} }
 function applySettings(){
   try{ if(typeof musicBus !== 'undefined' && musicBus && typeof ac !== 'undefined' && ac){
@@ -1543,6 +1545,7 @@ function applySettings(){
     if(typeof document!=='undefined' && document.body){
       document.body.classList.toggle('reduce-motion', !!SETTINGS.reduceMotion);
       document.body.classList.toggle('high-contrast', !!SETTINGS.highContrast);
+      document.body.classList.toggle('lowfx', !!SETTINGS.lowFx);
     }
   }catch(e){}
 }
@@ -3269,7 +3272,8 @@ function openSettings(){
   if(ai) ai.checked=!!SETTINGS.a11yImportantOnly;
   if(ac) ac.checked=!!SETTINGS.a11yVisualCue;
   { const rm=document.getElementById('setReduceMotion'), hc=document.getElementById('setHighContrast');
-    if(rm) rm.checked=!!SETTINGS.reduceMotion; if(hc) hc.checked=!!SETTINGS.highContrast; }
+    if(rm) rm.checked=!!SETTINGS.reduceMotion; if(hc) hc.checked=!!SETTINGS.highContrast;
+    const lf=document.getElementById('setLowFx'); if(lf) lf.checked=!!SETTINGS.lowFx; }
   document.getElementById('settingsPanel').classList.add('on');
   if(G.mode!=='settings'){ G._prevMode=G.mode; G.mode='settings'; }
   if(typeof updatePadUI==='function') updatePadUI();
@@ -4120,7 +4124,7 @@ function getLowHpVignette(){
   return _lowHpCv;
 }
 function drawWaterFx(){
-  if(reducedMotion()) return;
+  if(reducedMotion() || lowFx()) return;
   const t=G.time;
   for(let i=0;i<22;i++){
     const a=i*2.399963, rr=Math.sqrt(((i*37)%23)/23)*.85;
@@ -4219,7 +4223,7 @@ function drawSignFx(){
 
 function drawTitleScene(){
   ctx.drawImage(getTitleBg(),0,0);
-  if(reducedMotion()) return;
+  if(reducedMotion() || lowFx()) return;
   const t=G.time;
   for(let i=0;i<5;i++){
     const x=((i*331)+t*(9+i*3))%(VW+500)-250, y=430+i*38, r=210+i*36;
@@ -4309,6 +4313,7 @@ function draw(){
   ents.push(player);
 
   // 影子層（只畫會動／大型物件；草花石頭自帶陰影，慳返幾百個 ellipse）
+  if(!lowFx()){
   ctx.save();
   ctx.fillStyle='rgba(0,0,0,.32)';
   const noShadow={tree:1,hut:1,mill:1,rock:1,nest:1,loot:1,reed:1,bones:1,claw:1,flower:1,mushroom:1,bush:1,deer:1,hay:1,lair:1};
@@ -4319,6 +4324,7 @@ function draw(){
     ctx.beginPath(); ctx.ellipse(e.x-cam.x, e.y-cam.y+r*.45, r*1.05, r*.42, 0,0,TAU); ctx.fill();
   }
   ctx.restore();
+  }
 
   // y-sort（已 cull）
   ents.sort((a,b)=>a.y-b.y);
@@ -4385,7 +4391,7 @@ function draw(){
   if(G.mode==='play'||G.mode==='dialog') drawQuestMarker();
 
   // 霧
-  for(const f of fogs){
+  if(!lowFx()) for(const f of fogs){
     const sx=f.x-cam.x, sy=f.y-cam.y;
     if(sx<-f.r||sx>VW+f.r||sy<-f.r||sy>VH+f.r) continue;
     const spr=getFogSprite(f.r);
@@ -4395,7 +4401,7 @@ function draw(){
   ctx.globalAlpha=1;
 
   // 螢火蟲
-  if(flies.length && !reducedMotion()){
+  if(flies.length && !reducedMotion() && !lowFx()){
     const flySpr=getGlow(9,'rgba(210,230,140,.9)');
     ctx.save(); ctx.globalCompositeOperation='lighter';
     for(const fl of flies){
@@ -4409,7 +4415,7 @@ function draw(){
   }
 
   // 雨
-  if(G.rain>0 && !reducedMotion()){
+  if(G.rain>0 && !reducedMotion() && !lowFx()){
     ctx.strokeStyle='rgba(175,195,215,.18)'; ctx.lineWidth=1;
     ctx.beginPath();
     for(let i=0;i<70;i++){
@@ -4457,7 +4463,7 @@ function draw(){
   }
   // 火堆餘燼／燈籠暖塵（程序化，唔佔 particle 陣列；減少動態時停用）
   const embSpr=getGlow(10,'rgba(255,170,80,.9)');
-  if(!reducedMotion()) for(const p of props){
+  if(!reducedMotion() && !lowFx()) for(const p of props){
     if(p.kind==='fire'){
       const bx=p.x-cam.x, by=p.y-cam.y;
       if(bx<-70||bx>VW+70||by<-120||by>VH+90) continue;
@@ -4484,13 +4490,13 @@ function draw(){
   ctx.restore(); ctx.globalAlpha=1;
 
   // 地區氛圍：炊煙／墓園靈火／池塘靈光／營地火星／廢塔閃電
-  if(!reducedMotion()) drawRegionFx(reg);
+  if(!reducedMotion() && !lowFx()) drawRegionFx(reg);
 
-  // 月光（右上角柔光，預烘焙 sprite）
-  ctx.save(); ctx.globalCompositeOperation='lighter';
+  // 月光（右上角柔光，預烘焙 sprite；低特效模式略去大型 additive 貼圖）
+  if(!lowFx()){ ctx.save(); ctx.globalCompositeOperation='lighter';
   ctx.globalAlpha=.22+.03*Math.sin(G.time*.8);
   ctx.drawImage(getGlow(330,'rgba(190,205,220,.45)'), 1085-330, 55-330);
-  ctx.restore(); ctx.globalAlpha=1;
+  ctx.restore(); ctx.globalAlpha=1; }
 
   // 暗角（預烘焙）
   ctx.drawImage(getVignette(),0,0,VW,VH);
@@ -6084,6 +6090,7 @@ function initSettingsUI(){
   wire('saveImport','click',()=>{ importSaveCode(); });
   wire('setReduceMotion','change',()=>{ SETTINGS.reduceMotion=document.getElementById('setReduceMotion').checked; applySettings(); saveSettings(); });
   wire('setHighContrast','change',()=>{ SETTINGS.highContrast=document.getElementById('setHighContrast').checked; applySettings(); saveSettings(); });
+  wire('setLowFx','change',()=>{ SETTINGS.lowFx=document.getElementById('setLowFx').checked; applySettings(); saveSettings(); });
   const rb=document.getElementById('btnRumble'); if(rb) rb.addEventListener('click',openRumblePanel);
   wire('setClose','click',closeSettings);
   wire('openSettings','click',e=>{ e.preventDefault(); if(G.mode==='save') closeSavePanel(); openSettings(); });
@@ -6638,6 +6645,15 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.29: 低特效模式
+  { const s0=!!SETTINGS.lowFx; SETTINGS.lowFx=true; applySettings();
+    const on=document.body.classList.contains('lowfx') && lowFx()===true;
+    openSettings(); const cb=document.getElementById('setLowFx'); const shown=!!cb && cb.checked===true; closeSettings();
+    SETTINGS.lowFx=false; applySettings(); const off=!document.body.classList.contains('lowfx') && lowFx()===false;
+    SETTINGS.lowFx=s0; applySettings();
+    ok('低特效模式設定', on && off && shown, 'on='+on+' off='+off+' shown='+shown);
+  }
+
   // v0.28: 相片模式
   { const on=togglePhoto(); const c1=document.body.classList.contains('photo'); const off=togglePhoto(); const c2=document.body.classList.contains('photo');
     ok('相片模式切換', on===true && c1 && off===false && !c2, 'on='+c1+' off='+(!c2));
@@ -7145,6 +7161,7 @@ function startGame(fresh){
   if(q.get('side')==='1'){ acceptSide(); }
   if(q.get('dirs')==='0') G.useDirs=false;
   if(q.get('rumble')){ setTimeout(()=>{ try{ importRumbleCode(q.get('rumble')); }catch(e){} }, 350); }
+  if(q.get('lowfx')==='1'){ setTimeout(()=>{ try{ SETTINGS.lowFx=true; applySettings(); }catch(e){} }, 380); }
   if(q.get('photo')==='1') setTimeout(()=>{ try{ if(typeof PHOTO_ON!=='undefined' && !PHOTO_ON) togglePhoto(); if(typeof toast==='function'){ const tt=document.getElementById('toast'); if(tt) tt.classList.remove('on'); } }catch(e){} }, 450);
   if(q.get('show')==='help') setTimeout(()=>{ try{ openHelp(); }catch(e){} }, 220);
   if(q.get('show')==='ach') setTimeout(()=>{ try{ openAchievements(); }catch(e){} }, 250);
