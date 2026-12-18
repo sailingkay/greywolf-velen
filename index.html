@@ -696,7 +696,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.39.0 · 194 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.40.0 · 194 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -719,8 +719,6 @@ var qrcode=function(){function i(t,r){function a(t,r){g=function(t){for(var r=ne
 /*__VENDOR_END__*/
 
 /* ===== 0. 基本設定 ===== */
-/* ---- part-01.js · 0. 基本設定 ---- */
-/* ---- part-01.js · 0. 基本設定 ---- */
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const VW = 1280, VH = 720;
@@ -755,8 +753,6 @@ const TAU = Math.PI*2;
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 
 /* ===== 1. 音效（極簡 WebAudio，首次互動後才啟動） ===== */
-/* ---- part-02.js · 1. 音效（極簡 WebAudio，首次互動後才啟動） ---- */
-/* ---- part-02.js · 1. 音效（極簡 WebAudio，首次互動後才啟動） ---- */
 const AudioFX = (function(){
   let ac=null, muted=false;
   let musicBus=null, padFilter=null, combatGain=null, bossGain=null, musicTimer=null, beatTimer=null, bossTimer=null;
@@ -900,8 +896,6 @@ const AudioFX = (function(){
 })();
 
 /* ===== 2. 世界資料 ===== */
-/* ---- part-03.js · 2. 世界資料 ---- */
-/* ---- part-03.js · 2. 世界資料 ---- */
 const pathPts = [[1240,1520],[1560,1600],[1920,1720],[2320,1860],[2760,2000],[3200,2160],[3620,2320],[3980,2460]];
 const swamp = {x:4160,y:2670,rx:660,ry:430};
 const pond = {x:1000,y:2500,rx:430,ry:250};
@@ -1015,7 +1009,6 @@ addProp({kind:'chest', x:3752, y:2196});
 addSolid({type:'circle', x:3752, y:2200, r:12});
 
 /* ===== 地圖美化：村莊、墓園、沼澤、池塘、廢塔、伐木營 ===== */
-/* ---- part-04.js · 地圖美化：村莊、墓園、沼澤、池塘、廢塔、伐木營 ---- */
 // 圍欄
 [[840,1090,0],[840,1170,0],[1000,860,Math.PI/2],[1520,940,0.2],[1720,1400,0],[660,1520,0]].forEach(f=>{
   addProp({kind:'fence', x:f[0], y:f[1], rot:f[2]});
@@ -1075,7 +1068,6 @@ addSolid({type:'circle', x:4500, y:2804, r:18});
 addProp({kind:'lair', x:2160, y:1200});
 
 /* ===== 新區域：廢塔（東北）、伐木營地（東南）、池塘（西南） ===== */
-/* ---- part-05.js · 新區域：廢塔（東北）、伐木營地（東南）、池塘（西南） ---- */
 // 廢塔：石柱環 + 營火 + 骨頭
 addProp({kind:'fire', x:4700, y:900});
 addSolid({type:'circle', x:4700, y:900, r:18});
@@ -1104,8 +1096,6 @@ addSolid({type:'circle', x:640, y:2386, r:15});
 [{id:'p1',x:1040,y:1238},{id:'p2',x:2880,y:1752},{id:'p3',x:4640,y:800}].forEach(o=>addProp({kind:'page', id:o.id, x:o.x, y:o.y, taken:false, seed:o.x}));
 
 /* ===== 3. 地面分塊（tile）預渲染 ===== */
-/* ---- part-06.js · 3. 地面分塊（tile）預渲染 ---- */
-/* ---- part-04.js · 3. 地面分塊（tile）預渲染 ---- */
 const TILE=512, TILE_MAX=40;
 const tileCache=new Map();
 
@@ -1315,8 +1305,6 @@ function drawGround(){
 }
 
 /* ===== 4. 狀態 ===== */
-/* ---- part-07.js · 4. 狀態 ---- */
-/* ---- part-05.js · 4. 狀態 ---- */
 const G = {
   mode:'title',
   time:0, tScale:1, shake:0, hitStop:0, rain:0.55,
@@ -1581,8 +1569,6 @@ function applySettings(){
 }
 
 /* ===== 5. 生成 / 重設 ===== */
-/* ---- part-08.js · 5. 生成 / 重設 ---- */
-/* ---- part-06.js · 5. 生成 / 重設 ---- */
 function makeNPC(id, name, x, y, color){
   return {kind:'npc', id, name, x, y, r:14, color, facing:Math.PI/2, talk:0};
 }
@@ -1689,13 +1675,10 @@ function resetGame(){
 }
 
 /* ===== 6. 輸入 ===== */
-/* ---- part-09.js · 6. 輸入 ---- */
-/* ---- part-07.js · 6. 輸入 ---- */
 const keys={};
 const mouse={x:VW/2, y:VH/2, left:false, right:false};
 
 /* ===== v0.13：可重映射鍵盤輸入層 ===== */
-/* ---- part-10.js · v0.13：可重映射鍵盤輸入層 ---- */
 const ACTION_LABELS={moveUp:'向前',moveDown:'向後',moveLeft:'向左',moveRight:'向右',sprint:'衝刺',attack:'快攻',strong:'重斬',dodge:'翻滾',interact:'互動',potion:'藥水',igni:'炎印',aard:'震印',quen:'盾印',inventory:'行囊',journal:'日誌',travel:'快速旅行',mute:'靜音'};
 const ACTION_ORDER=Object.keys(ACTION_LABELS);
 const BIND_BY_ACTION={};
@@ -2006,8 +1989,6 @@ function tryPending(){
 }
 
 /* ===== 7. 幾何 / 碰撞 ===== */
-/* ---- part-11.js · 7. 幾何 / 碰撞 ---- */
-/* ---- part-08.js · 7. 幾何 / 碰撞 ---- */
 function resolveCircle(x,y,r){
   let px=x, py=y;
   for(const s of solids){
@@ -2039,8 +2020,6 @@ function inWater(x,y){
 }
 
 /* ===== 8. 戰鬥 ===== */
-/* ---- part-12.js · 8. 戰鬥 ---- */
-/* ---- part-09.js · 8. 戰鬥 ---- */
 function angDiff(a,b){
   let d=(a-b)%TAU;
   if(d>Math.PI) d-=TAU;
@@ -3466,8 +3445,6 @@ function showEnding(kind){
 }
 
 /* ===== 10. 粒子 / 浮字 ===== */
-/* ---- part-13.js · 10. 粒子 / 浮字 ---- */
-/* ---- part-10.js · 10. 粒子 / 浮字 ---- */
 function showEpilogue(){
   const t=G.story.truth, seal=G.story.seal;
   const sec=[];
@@ -3532,8 +3509,6 @@ function floatText(x,y,txt,color){
 }
 
 /* ===== 11. 更新 ===== */
-/* ---- part-14.js · 11. 更新 ---- */
-/* ---- part-11.js · 11. 更新 ---- */
 function update(dt){
   if(typeof CONTROLS_OPEN!=='undefined' && CONTROLS_OPEN){ G.time+=dt; return; }
   if(typeof RUMBLE_OPEN!=='undefined' && RUMBLE_OPEN){ G.time+=dt; return; }
@@ -4018,8 +3993,6 @@ function drawMinimap(){
 }
 
 /* ===== 12. 繪圖 ===== */
-/* ---- part-15.js · 12. 繪圖 ---- */
-/* ---- part-12.js · 12. 繪圖 ---- */
 function worldToScreen(x,y){ return {x:x-cam.x, y:y-cam.y}; }
 
 
@@ -5564,8 +5537,6 @@ function drawQuestMarker(){
 }
 
 /* ===== 13. HUD 更新 ===== */
-/* ---- part-16.js · 13. HUD 更新 ---- */
-/* ---- part-13.js · 13. HUD 更新 ---- */
 const _hudCache={};
 let _signEls=null;
 function _hudStyle(id,prop,val){ const k=id+'.style.'+prop; if(_hudCache[k]===val) return; _hudCache[k]=val; const el=document.getElementById(id); if(el) el.style[prop]=val; }
@@ -5634,8 +5605,6 @@ function updateHUD(){
 }
 
 /* ===== 14. 主循環 ===== */
-/* ---- part-17.js · 14. 主循環 ---- */
-/* ---- part-14.js · 14. 主循環 ---- */
 let last=performance.now();
 let lastPlaying=null;
 let _lastDrawMode=null, _lastCanvasSize='';
@@ -5671,8 +5640,6 @@ function loop(now){
 }
 
 /* ===== 16. 觸控（v0.12） ===== */
-/* ---- part-18.js · 16. 觸控（v0.12） ---- */
-/* ---- 觸控 / 虛擬搖桿（v0.12） ---- */
 const Touch = { active:false, x:0, y:0, mag:0, forced:false };
 
 function setTouchMode(on){
@@ -5753,8 +5720,6 @@ function touchAct(act){
 })();
 
 /* ===== 16. 手掣＋按鍵重映射（v0.13） ===== */
-/* ---- part-19.js · 16. 手掣＋按鍵重映射（v0.13） ---- */
-/* ---- part-14c.js · 16. 手掣（Gamepad API）＋按鍵重映射 UI（v0.13） ---- */
 const Pad={connected:false,id:'',index:-1,mx:0,my:0,mag:0,buttons:[],gp:null};
 const PAD_DEAD=0.28;
 let RUMBLE_OPEN=false;
@@ -6248,8 +6213,6 @@ function initInputUI(){
 initInputUI();
 
 /* ===== 15. 啟動 ===== */
-/* ---- part-20.js · 15. 啟動 ---- */
-/* ---- part-15.js · 15. 啟動 ---- */
 function runSelfTest(){
   const realAchKey=ACH_KEY; ACH_KEY='whitewolf_achievements__selftest'; ACH_STEAM_OK=false;
   document.getElementById('title').classList.add('hidden');
