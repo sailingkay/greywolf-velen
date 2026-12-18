@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0f13">
+<link rel="manifest" href="manifest.webmanifest">
 <title>灰狼：霧沼之獸 — Vertical Slice</title>
 <style>
   :root{
@@ -7556,6 +7558,8 @@ setDifficulty(SETTINGS.difficulty||'normal',{silent:true,persist:false});
 { const dq=new URLSearchParams(location.search).get('diff'); if(dq) setDifficulty(dq,{silent:true,persist:false}); }
 applySettings();
 loadBindings();
+// v0.43：PWA — 只喺 https 註冊（Pages 網站有 sw.js／manifest；file:// 或 fan 版唔會註冊）
+try{ if('serviceWorker' in navigator && location.protocol==='https:'){ window.addEventListener('load', ()=>{ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){} }); } }catch(e){}
 requestAnimationFrame(loop);
 
 })();
