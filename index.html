@@ -596,7 +596,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.21.0 · 168 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.22.0 · 169 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -649,6 +649,8 @@ const AudioFX = (function(){
   let ac=null, muted=false;
   let musicBus=null, padFilter=null, combatGain=null, bossGain=null, musicTimer=null, beatTimer=null, bossTimer=null;
   let bossOn=false, bossRoot=55;
+  let windF=null, windG=null, currentZone='forest';
+  const ZONE_WIND={forest:[480,.32],village:[420,.30],mill:[400,.35],pond:[640,.50],graveyard:[230,.42],tower:[290,.72],camp:[370,.42]};
   let intensity=0, targetIntensity=0;
   function ensure(){ if(!ac){ try{ ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(ac&&ac.state==='suspended') ac.resume(); }
   function noise(dur){
@@ -683,8 +685,8 @@ const AudioFX = (function(){
     for(let i=0;i<n;i++){ last = last*0.98 + (Math.random()*2-1)*0.02; d[i]=last; }
     const wind=ac.createBufferSource(); wind.buffer=buf; wind.loop=true;
     const wf=ac.createBiquadFilter(); wf.type='bandpass'; wf.frequency.value=420; wf.Q.value=0.6;
-    const wg=ac.createGain(); wg.gain.value=0.35;
-    wind.connect(wf).connect(wg).connect(musicBus); wind.start();
+    const wg=ac.createGain(); wg.gain.value=0.35; windF=wf; windG=wg;
+    wind.connect(wf).connect(wg).connect(musicBus); wind.start(); applyZone();
     // combat pulse bus
     combatGain=ac.createGain(); combatGain.gain.value=0; combatGain.connect(musicBus);
     bossGain=ac.createGain(); bossGain.gain.value=0; bossGain.connect(musicBus);
@@ -735,6 +737,12 @@ const AudioFX = (function(){
       k.connect(kg).connect(bossGain); k.start(t); k.stop(t+0.45);
     }, 1700);
   }
+  function applyZone(){
+    if(!windF||!windG||!ac) return;
+    const z=ZONE_WIND[currentZone]||ZONE_WIND.forest;
+    try{ windF.frequency.setTargetAtTime(z[0], ac.currentTime, .8); windG.gain.setTargetAtTime(z[1], ac.currentTime, .8); }catch(e){}
+  }
+  function setZone(id){ currentZone=ZONE_WIND[id]?id:'forest'; applyZone(); }
   function setBoss(on, root){
     bossOn=!!on; if(root) bossRoot=root;
     if(bossGain&&ac){ try{ bossGain.gain.setTargetAtTime(bossOn?0.55:0, ac.currentTime, 0.5); }catch(e){} }
@@ -763,6 +771,14 @@ const AudioFX = (function(){
     quen(){ if(!ac||muted)return; tone(520,.4,'sine',.05,700); },
     coin(){ if(!ac||muted)return; tone(880,.08,'triangle',.06); setTimeout(()=>tone(1320,.12,'triangle',.05),70); },
     die(){ if(!ac||muted)return; tone(120,.8,'sawtooth',.12,40); },
+    igni(){ if(!ac||muted)return; try{ const t=ac.currentTime; const s=noise(.42), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='bandpass'; f.frequency.setValueAtTime(1200,t); f.frequency.exponentialRampToValueAtTime(180,t+.4); f.Q.value=.8; g.gain.setValueAtTime(.22,t); g.gain.exponentialRampToValueAtTime(.0001,t+.42); s.connect(f).connect(g).connect(ac.destination); s.start(t); }catch(e){} tone(65,.35,'sawtooth',.09,38); },
+    aard(){ if(!ac||muted)return; try{ tone(120,.32,'sine',.22,42); const s=noise(.18), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='lowpass'; f.frequency.value=260; g.gain.value=.18; s.connect(f).connect(g).connect(ac.destination); s.start(); }catch(e){} },
+    dodge(){ if(!ac||muted)return; try{ const s=noise(.15), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='bandpass'; f.frequency.setValueAtTime(900,ac.currentTime); f.frequency.exponentialRampToValueAtTime(2200,ac.currentTime+.12); f.Q.value=1.2; g.gain.value=.07; s.connect(f).connect(g).connect(ac.destination); s.start(); }catch(e){} },
+    heal(){ if(!ac||muted)return; try{ tone(520,.22,'sine',.05,660); setTimeout(()=>{try{if(ac&&!muted)tone(780,.28,'sine',.04,900);}catch(e){}},110); }catch(e){} },
+    ach(){ if(!ac||muted)return; try{ [660,880,1320].forEach((f,i)=>setTimeout(()=>{try{if(ac&&!muted)tone(f,.32,'triangle',.055);}catch(e){}},i*90)); }catch(e){} },
+    quest(){ if(!ac||muted)return; try{ [392,523.25,659.25,783.99].forEach((f,i)=>setTimeout(()=>{try{if(ac&&!muted)tone(f,.5,'triangle',.05);}catch(e){}},i*110)); }catch(e){} },
+    thunder(){ if(!ac||muted)return; try{ const t=ac.currentTime; const s=noise(1.1), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='lowpass'; f.frequency.setValueAtTime(420,t); f.frequency.exponentialRampToValueAtTime(70,t+1.0); g.gain.setValueAtTime(.24,t); g.gain.exponentialRampToValueAtTime(.0001,t+1.05); s.connect(f).connect(g).connect(ac.destination); s.start(t); const o=ac.createOscillator(), og=ac.createGain(); o.type='sine'; o.frequency.setValueAtTime(52,t); o.frequency.exponentialRampToValueAtTime(26,t+.8); og.gain.setValueAtTime(.2,t); og.gain.exponentialRampToValueAtTime(.0001,t+.9); o.connect(og).connect(ac.destination); o.start(t); o.stop(t+.95); }catch(e){} },
+    setZone, getZone(){ return currentZone; },
     music(){ startMusic(); },
     setIntensity,
     setBoss,
@@ -1818,6 +1834,7 @@ function mouseAction(button, w){
 function dodgeToward(tx,ty){
   if(player.dodgeCd>0||player.stam<12||player.dodge>0) return;
   player.stam-=18; player.dodge=.22; player.dodgeCd=.75;
+  if(typeof AudioFX!=='undefined' && AudioFX.dodge) AudioFX.dodge();
   player.dodgeAng=Math.atan2(ty-player.y, tx-player.x);
   player.iframe=.28; player.moveTo=null;
   for(let i=0;i<10;i++) spawnParticle(player.x,player.y+6,rand(-60,60),rand(-30,10),.35,rand(1,3),'rgba(140,140,130,.4)',0);
@@ -2083,18 +2100,19 @@ function playerDie(){
   const tspan=document.querySelector('#over .tstart'); if(tspan) tspan.innerHTML='按 <b>ENTER</b> 由最近存檔重試';
   document.getElementById('over').classList.remove('hidden');
   if(typeof checkAchievements==='function') checkAchievements();
+  try{ if(typeof AudioFX!=='undefined' && AudioFX.quest) AudioFX.quest(); }catch(e){}
 }
 function drinkPotion(){
   if(player.hp>=player.maxHp){ toast('生命已滿'); return; }
   if(player.potions>0){
     player.potions--; player.potionHeal=4.0;
     floatText(player.x,player.y-40,'獵草藥水','#7fc78a');
-    AudioFX.quen(); updateHUD(); return;
+    AudioFX.quen(); if(AudioFX.heal) AudioFX.heal(); updateHUD(); return;
   }
   if(player.inv.fishOil>0){
     player.inv.fishOil--; player.hp=Math.min(player.maxHp, player.hp+60);
     floatText(player.x,player.y-40,'魚油膏 +60','#e8c974');
-    AudioFX.quen(); updateHUD(); return;
+    AudioFX.quen(); if(AudioFX.heal) AudioFX.heal(); updateHUD(); return;
   }
   toast('沒有藥水了');
 }
@@ -2106,6 +2124,8 @@ function castSign(name){
   if(player.stam<s.cost){ toast('精力不足'); return; }
   player.stam-=s.cost; s.cd=s.max;
   AudioFX.sign();
+  if(name==='igni' && AudioFX.igni) AudioFX.igni();
+  if(name==='aard' && AudioFX.aard) AudioFX.aard();
   if(name==='igni'){
     G.shake=Math.max(G.shake,5);
     for(let i=0;i<46;i++){
@@ -2954,6 +2974,7 @@ function unlockAchievement(id){
   const a=ACHIEVEMENTS.find(x=>x.id===id); if(!a || achUnlocked(id)) return false;
   G.ach=G.ach||{unlocked:{}}; G.ach.unlocked[id]=Date.now(); saveAchievements();
   if(typeof toast==='function') toast('成就解鎖：'+a.name, a.desc);
+  try{ if(typeof AudioFX!=='undefined' && AudioFX.ach) AudioFX.ach(); }catch(e){}
   try{
     if(ACH_STEAM_OK && window.steamAchievements && typeof window.steamAchievements.activate==='function'){
       window.steamAchievements.activate(a.steam);
@@ -3293,6 +3314,8 @@ function update(dt){
   if(G.saveTimer>20){ G.saveTimer=0; if(SETTINGS.autosave!==false) saveGame(); }
   tickAchievements(dt);
 
+  // 地區環境音（風聲頻率跟地區）
+  { const z=regionAt(player.x,player.y).id; if(G._zone!==z){ G._zone=z; try{ if(typeof AudioFX!=='undefined' && AudioFX.setZone) AudioFX.setZone(z); }catch(e){} } }
   // 路牌解鎖（行近 170px）
   for(const tp of TRAVEL){ if(dist(player,tp) < 170) unlockTravel(tp); }
   // 狼人變身動畫
@@ -3393,6 +3416,7 @@ function update(dt){
   // 迴避
   if((keyDown('dodge'))&&player.dodgeCd<=0&&player.stam>12&&player.dodge<=0){
     player.stam-=18; player.dodge=.22; player.dodgeCd=.75; player.dodgeAng=Math.atan2(my,mx);
+    if(typeof AudioFX!=='undefined' && AudioFX.dodge) AudioFX.dodge();
     if(len===0) player.dodgeAng=player.facing+Math.PI;
     player.iframe=.28;
     for(let i=0;i<10;i++) spawnParticle(player.x,player.y+6,rand(-60,60),rand(-30,10),.35,rand(1,3),'rgba(140,140,130,.4)',0);
@@ -3818,6 +3842,7 @@ function drawRegionFx(reg){
     const cyc=t%8.4; let la=0;
     if(cyc>8.05 && cyc<8.32) la=Math.sin((cyc-8.05)/.27*Math.PI);
     if(la>0){
+      try{ if(typeof AudioFX!=='undefined' && AudioFX.thunder){ const tk=Math.floor(t/8.4); if(G._thunderTick!==tk){ G._thunderTick=tk; AudioFX.thunder(); } } }catch(e){}
       ctx.save(); ctx.globalCompositeOperation='lighter';
       ctx.fillStyle='rgba(170,195,255,'+(la*.16)+')'; ctx.fillRect(-20,-20,VW+40,VH+40);
       const bx=4700-cam.x+Math.sin(t*37)*40, top=120, bot=440;
@@ -6308,6 +6333,14 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.22: 音效 API
+  { const names=['igni','aard','dodge','heal','ach','quest','thunder','setZone','getZone'];
+    const api=names.every(k=>typeof AudioFX[k]==='function');
+    let safe=true; try{ for(const k of ['igni','aard','dodge','heal','ach','quest','thunder']) AudioFX[k](); AudioFX.setZone('tower'); }catch(e){ safe=false; }
+    const z=AudioFX.getZone(); AudioFX.setZone('forest');
+    ok('音效 API 安全', api && safe && z==='tower', 'zone='+z);
+  }
 
   // v0.21: 地區氛圍
   { const v=regionAt(1300,1400), g=regionAt(2790,1860), tw=regionAt(4700,900), f=regionAt(100,100);
