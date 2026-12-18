@@ -335,13 +335,16 @@
     border:1px solid rgba(236,208,138,.7);box-shadow:0 4px 14px rgba(0,0,0,.45)}
   .tbtns{position:absolute;right:44px;bottom:44px;display:grid;grid-template-columns:repeat(3,72px);
     gap:10px;pointer-events:none;transform:scale(var(--uiScale,1));transform-origin:right bottom}
-  .tbtn{width:72px;height:72px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;
+  .tbtn{position:relative;width:72px;height:72px;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;
     font:600 13px/1 "Microsoft JhengHei",system-ui;color:#f0e6cd;
     background:radial-gradient(circle at 40% 30%, rgba(60,48,28,.92), rgba(18,14,10,.92));
     border:1px solid rgba(200,162,74,.45);box-shadow:0 6px 16px rgba(0,0,0,.45)}
   .tbtn:active,.tbtn.hit{background:radial-gradient(circle at 40% 30%, rgba(150,110,40,.95), rgba(40,26,10,.95))}
   .tbtn.sign{color:#ffd8a8}
   .tbtn.big{width:88px;height:88px;margin:-8px}
+  .tbtn.cool{color:rgba(240,230,205,.32)}
+  .tbtn.cool::after{content:attr(data-cd);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,7,10,.58);border-radius:50%;color:#fff3d6;font-size:16px;font-weight:600;letter-spacing:0;text-shadow:0 1px 4px #000}
+  .tbtn[data-act="potion"]::after{content:attr(data-cnt);position:absolute;top:-5px;right:-7px;background:rgba(8,12,16,.94);border:1px solid rgba(200,162,74,.55);border-radius:9px;padding:1px 5px;font-size:10px;color:#f0d9a0;font-weight:600;letter-spacing:0}
 
   #helpPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;max-height:86vh;overflow-y:auto;z-index:12;
     padding:22px 28px 16px;display:none;background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985));
@@ -693,7 +696,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.38.0 · 193 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.39.0 · 194 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -5577,6 +5580,7 @@ function _hudSignEls(){
   }
   return _signEls;
 }
+let _touchSigns=null,_touchPotion=null;
 let _potionEl=null,_potionCnt=null;
 function updateHUD(){
   if(!_potionEl){ _potionEl=document.querySelector('.abtn[data-act="potion"]'); _potionCnt=document.getElementById('potionCount'); }
@@ -5595,6 +5599,18 @@ function updateHUD(){
   }
   const vit=document.getElementById('vitals');
   if(vit) _hudClass(vit,'vitals','lowhp', player.maxHp>0 && player.hp/player.maxHp<.35);
+  // v0.39：觸控按鈕法印冷卻／藥水數量（touch mode 隱藏咗 #signs／#actions）
+  if(_touchPotion===null){ _touchSigns={igni:document.querySelector('.tbtn[data-act="igni"]'),aard:document.querySelector('.tbtn[data-act="aard"]'),quen:document.querySelector('.tbtn[data-act="quen"]')}; _touchPotion=document.querySelector('.tbtn[data-act="potion"]')||undefined; }
+  if(_touchSigns){
+    for(const k of ['igni','aard','quen']){
+      const el=_touchSigns[k]; if(!el) continue;
+      const cd=signs[k].cd, on=cd>0;
+      if(_hudCache['tbtn.'+k+'.cool']!==on){ _hudCache['tbtn.'+k+'.cool']=on; el.classList.toggle('cool',on); }
+      const txt=on?cd.toFixed(1):'';
+      if(_hudCache['tbtn.'+k+'.cd']!==txt){ _hudCache['tbtn.'+k+'.cd']=txt; if(txt) el.dataset.cd=txt; else el.removeAttribute('data-cd'); }
+    }
+    if(_touchPotion){ const pc='×'+Math.max(0,player.potions|0); if(_hudCache.tpotion!==pc){ _hudCache.tpotion=pc; _touchPotion.dataset.cnt=pc; } }
+  }
   const cb=document.getElementById('comboBox');
   if(cb){
     const n=G.combo||0, show=n>=2;
@@ -6757,6 +6773,17 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.39: 觸控按鈕冷卻／藥水數量
+  { const cd0=signs.igni.cd, p0=player.potions;
+    signs.igni.cd=2.5; player.potions=2; updateHUD();
+    const ig=document.querySelector('.tbtn[data-act="igni"]'), po=document.querySelector('.tbtn[data-act="potion"]');
+    const cool=!!ig && ig.classList.contains('cool') && ig.dataset.cd==='2.5';
+    const cnt=!!po && po.dataset.cnt==='×2';
+    signs.igni.cd=cd0; player.potions=p0; updateHUD();
+    const cleared=!!ig && !ig.classList.contains('cool');
+    ok('觸控按鈕冷卻／藥水數', cool && cnt && cleared, 'cool='+cool+' cnt='+cnt+' cleared='+cleared);
+  }
 
   // v0.38: XP 條與等級顯示
   { const lv0=G.level, xp0=G.xp; G.level=2; G.xp=63; updateHUD();
