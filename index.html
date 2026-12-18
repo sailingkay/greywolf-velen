@@ -729,7 +729,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.47.0 · 200 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.48.0 · 200 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -6836,10 +6836,12 @@ loadAchievements();
 
   // v0.46: 標題選單＋日誌本局歷程
   { const tm=[...document.querySelectorAll('#titleMenu .tmbtn')]; const m0=G.mode; G.mode='title';
-    const achBtn=tm.find(b=>b.dataset.tm==='ach'); achBtn.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})); const achOn=document.getElementById('achPanel').classList.contains('on'); closeAchievements();
-    const helpBtn=tm.find(b=>b.dataset.tm==='help'); helpBtn.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})); const helpOn=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===true); closeHelp();
+    const achBtn=tm.find(b=>b.dataset.tm==='ach'); let pd=0; const pdSpy=e=>{ pd++; }; document.getElementById('title').addEventListener('pointerdown',pdSpy);
+    achBtn.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})); const pdBlocked=pd===0; document.getElementById('title').removeEventListener('pointerdown',pdSpy);
+    achBtn.click(); const achOn=document.getElementById('achPanel').classList.contains('on'); closeAchievements();
+    const helpBtn=tm.find(b=>b.dataset.tm==='help'); helpBtn.click(); const helpOn=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===true); closeHelp();
     G.mode=m0;
-    ok('標題選單（成就／手冊）', tm.length===4 && achOn && helpOn && HELP_OPEN===false && !document.getElementById('achPanel').classList.contains('on'), 'n='+tm.length+' ach='+achOn+' help='+helpOn);
+    ok('標題選單（成就／手冊／pointerdown 唔觸發開始）', tm.length===4 && pdBlocked && achOn && helpOn && HELP_OPEN===false && !document.getElementById('achPanel').classList.contains('on'), 'n='+tm.length+' pdBlocked='+pdBlocked+' ach='+achOn+' help='+helpOn);
   }
   { const st0=G.stats; G.stats={time:125,damageDealt:777,damageTaken:123,potions:2,deaths:1,bestCombo:9}; renderJournal();
     const body=document.getElementById('jBody').textContent||'';
@@ -7602,7 +7604,10 @@ function uiBack(){
 try{
   const tm=document.getElementById('titleMenu');
   if(tm) tm.querySelectorAll('.tmbtn').forEach(b=>{
-    b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
+    // pointerdown 只阻止冒泡（唔可以 preventDefault，否則按鈕拎唔到 focus／keyboard click 唔可靠）
+    b.addEventListener('pointerdown', e=>{ e.stopPropagation(); });
+    // click 同時覆蓋：滑鼠、觸控、以及鍵盤 Tab→Enter／Space（native button click）
+    b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
       if(a==='new'){ try{ clearSave(); }catch(er){} startGame(true); }
       else if(a==='ach'){ if(typeof openAchievements==='function') openAchievements(); }
       else if(a==='help'){ if(typeof openHelp==='function') openHelp(); }
