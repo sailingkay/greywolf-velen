@@ -161,6 +161,7 @@
   .noteRow b{color:#e8c974;font-weight:500;min-width:112px}
   .noteRow span{color:#b9b09a}
   .noteRow.locked{opacity:.58}
+  .beast .kills{display:block;margin-top:3px;font-size:10px;color:#8f8468;letter-spacing:.5px;white-space:nowrap}
   .beast.locked{opacity:.58}
   .beast.locked b{color:#9c927b}
   #journalPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:680px;max-height:78%;overflow:auto;
@@ -676,7 +677,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.33.0 · 187 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.34.0 · 188 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1310,7 +1311,7 @@ const G = {
   dialog:null, toastTimer:0, bossOn:false, helped:false,
   saveTimer:0, journal:false, prologue:false,
   clickFx:[], minimapT:0, music:0, useDirs:true, _bossMusic:false, transform:null, flash:0,
-  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, lore:{p1:false,p2:false,p3:false}, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
+  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, lore:{p1:false,p2:false,p3:false}, killsByType:{}, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
 };
 
 const player = {
@@ -1604,6 +1605,7 @@ function resetGame(){
   G.transform=null;
   G.bestiary={};
   G.lore={p1:false,p2:false,p3:false};
+  G.killsByType={};
   G.stats={time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0};
   G.fxIgnis=0; G.fxAard=0; G.fxQuen=0;
   G.toastTimer=0; G.shake=0; G.hitStop=0; G.saveTimer=0; G.rain=0.55; G.clickFx=[]; G.music=0;
@@ -2090,6 +2092,7 @@ function hitEnemy(e, dmg, kb, ang){
 }
 function killEnemy(e){
   e.state='dead'; e.deadT=0; G.kills++; G.xp+=e.xp;
+  if(G.killsByType){ G.killsByType[e.type]=(G.killsByType[e.type]||0)+1; }
   addBloodDecal(e.x+rand(-8,8), e.y+rand(4,14), rand(8,14));
   addBloodDecal(e.x+rand(-12,12), e.y+rand(2,12), rand(4,9));
   floatText(e.x,e.y-e.r*2, '+'+e.xp+' XP', '#c8a24a');
@@ -2984,7 +2987,7 @@ function saveGame(slot){
       claws:props.filter(p=>p.kind==='claw').map(p=>!!p.taken),
       dead:enemies.filter(e=>e.state==='dead').map(e=>e.uid),
       loot:loot.map(l=>({x:Math.round(l.x), y:Math.round(l.y), item:l.item})),
-      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}, lore:G.lore||null};
+      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}, lore:G.lore||null, killsByType:G.killsByType||{}};
     const s=slot||CUR_SLOT;
     unmarkCloudDeleted(s);
     storageSet(JSON.stringify(data), s);
@@ -3012,6 +3015,7 @@ function loadGame(slot){
   if(d.bestiary && typeof d.bestiary==='object') G.bestiary=Object.assign({}, G.bestiary, d.bestiary);
   if(d.stats && typeof d.stats==='object') G.stats=Object.assign({time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, d.stats);
   if(d.lore && typeof d.lore==='object') G.lore=Object.assign({p1:false,p2:false,p3:false}, d.lore);
+  if(d.killsByType && typeof d.killsByType==='object') G.killsByType=Object.assign({}, d.killsByType);
   if(G.lore) for(const pg of props){ if(pg.kind==='page') pg.taken=!!G.lore[pg.id]; }
   ensureCuredHusband();
   if(d.travel){ G.travel=Object.assign({unlocked:['village'],last:'village'}, d.travel); }
@@ -3382,7 +3386,8 @@ function renderJournal(){
   for(const b of BESTIARY){
     const seen=!!(G.bestiary && G.bestiary[b.type]);
     if(seen){
-      html+='<div class="beast"><b>'+b.name+'</b><span class="desc">'+b.desc+'<span class="tip">'+b.tip+'</span></span><span class="bstars" title="威脅">'+b.stars+'</span></div>';
+      const kc=(G.killsByType && G.killsByType[b.type])||0;
+      html+='<div class="beast"><b>'+b.name+'</b><span class="desc">'+b.desc+'<span class="tip">'+b.tip+'</span></span><span class="bstars" title="威脅">'+b.stars+'<span class="kills">已擊殺 '+kc+'</span></span></div>';
     } else {
       html+='<div class="beast locked"><b>？？？</b><span class="desc">尚未遭遇。<span class="tip">喺霧沼野外探索，遇到就會記錄落圖鑑。</span></span><span class="bstars">'+b.stars+'</span></div>';
     }
@@ -6710,6 +6715,16 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.34: 圖鑑擊殺數
+  { const k0=Object.assign({},G.killsByType), b0=Object.assign({},G.bestiary);
+    G.bestiary={gnawer:true,wisp:true}; G.killsByType={gnawer:7,wisp:2}; renderJournal();
+    const body=document.getElementById('jBody').textContent||'';
+    const okK=body.indexOf('已擊殺 7')>=0 && body.indexOf('已擊殺 2')>=0;
+    const dummy=spawnEnemy('gnawer',0,0); dummy.hp=1; enemies.push(dummy); killEnemy(dummy); const inc=G.killsByType.gnawer===8;
+    enemies=enemies.filter(x=>x!==dummy); G.bestiary=b0; G.killsByType={gnawer:7,wisp:2}; G.killsByType=k0;
+    ok('圖鑑擊殺數', okK && inc, 'body='+okK+' inc='+inc);
+  }
+
   // v0.32: 筆記殘頁收集
   { const pages=props.filter(p=>p.kind==='page');
     ok('三頁筆記分佈', pages.length===3 && ['p1','p2','p3'].every(id=>pages.some(p=>p.id===id)) && pages.every(p=>p.taken===false), 'n='+pages.length);
@@ -7228,6 +7243,7 @@ loadAchievements();
 
 window.__w4={player, G, get enemies(){return enemies;}, get loot(){return loot;}, get props(){return props;}, attack, castSign, elderDialog, hunterDialog, fisherDialog, chooseOption, toggleInventory, toggleJournal, saveGame, loadGame, clearSave, pickupLoot, openChest, mouseAction, shrineInteract, spawnMatriarch, spawnEnemy, openSmith, closeSmith, upgradeGear, boardInteract, pickupCrate, dirIndexFor, applyGear};
 
+try{ if(typeof window!=='undefined' && window.__w4) window.__w4.audio=AudioFX; }catch(e){}
 function padPollMock(gp){
   const old=navigator.getGamepads;
   navigator.getGamepads=()=>[gp];
