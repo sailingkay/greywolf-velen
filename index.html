@@ -372,6 +372,9 @@
     background:linear-gradient(90deg,transparent,rgba(6,10,14,.82) 18%,rgba(6,10,14,.82) 82%,transparent);
     text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 18px rgba(232,201,116,.25);opacity:0;transition:opacity .7s}
   #regionBanner.on{opacity:1}
+  /* ---------- v0.56: 手機標題選單觸控目標（small-screen＋touchmode；用 --uiScale 令 44px 以上） ---------- */
+  body.small-screen.touchmode .tmenu{gap:calc(8px*var(--uiScale,1));margin-bottom:calc(14px*var(--uiScale,1));flex-wrap:wrap}
+  body.small-screen.touchmode .tmbtn{display:inline-flex;align-items:center;justify-content:center;font-size:calc(13px*var(--uiScale,1));letter-spacing:2px;padding:0 calc(12px*var(--uiScale,1));min-height:calc(62px*var(--uiScale,1));min-width:calc(66px*var(--uiScale,1))}
   /* ---------- v0.36: 細螢幕觸控 HUD 可讀性（只喺 small-screen＋touchmode） ---------- */
   body.small-screen.touchmode #vitals{transform:scale(1.32);transform-origin:top left}
   body.small-screen.touchmode #questBox{transform:scale(1.2);transform-origin:top right}
@@ -738,7 +741,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.55.0 · 207 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.56.0 · 207 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
