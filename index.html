@@ -350,6 +350,11 @@
   .helpGrid h4{margin:0 0 4px;color:#e8c974;font-size:11px;letter-spacing:2px;font-weight:600;font-family:"Microsoft JhengHei",sans-serif}
   .helpGrid b{color:#efe6cd;font-weight:600}
   @media (max-width:900px){ .helpGrid{grid-template-columns:1fr} }
+  #regionBanner{position:absolute;left:50%;top:40px;transform:translateX(-50%);padding:6px 36px;pointer-events:none;z-index:3;
+    font-family:Georgia,"Times New Roman",serif;font-size:15px;letter-spacing:7px;color:#f0d9a0;white-space:nowrap;
+    background:linear-gradient(90deg,transparent,rgba(6,10,14,.82) 18%,rgba(6,10,14,.82) 82%,transparent);
+    text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 18px rgba(232,201,116,.25);opacity:0;transition:opacity .7s}
+  #regionBanner.on{opacity:1}
   /* ---------- v0.20: accessibility ---------- */
   :where(button,a,input,select,summary,[tabindex]):focus-visible{outline:2px solid #ecd08a;outline-offset:2px}
   #vitals.lowhp #hpFill{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.38) 0 5px,transparent 5px 10px),linear-gradient(180deg,#c8323a,#7a1418)}
@@ -418,6 +423,7 @@
       <div class="qgold" id="gold">◈ 0</div>
     </div>
 
+    <div id="regionBanner"></div>
     <canvas id="minimap" width="206" height="134"></canvas>
     <div id="comboBox"><b id="comboNum">0</b><span>連擊</span></div>
 
@@ -677,7 +683,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.34.0 · 188 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.35.0 · 189 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1603,6 +1609,7 @@ function resetGame(){
 
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
   G.transform=null;
+  G._zone=null;
   G.bestiary={};
   G.lore={p1:false,p2:false,p3:false};
   G.killsByType={};
@@ -3520,6 +3527,8 @@ function update(dt){
   const scale = G.hitStop>0?0.22:1;
   const d = dt*scale;
   tickCombo(dt);
+  // v0.35 天氣：細雨→大雨緩慢循環，廢塔加劇
+  { const rz=regionAt(player.x,player.y).id; const baseR=.68+.24*Math.sin(G.time*.045)+.06*Math.sin(G.time*.11); G.rain=Math.max(.3,Math.min(1, baseR+(rz==='tower'?.12:rz==='pond'?.04:0))); }
 
   // 計時器
   for(const k in signs) signs[k].cd=Math.max(0,signs[k].cd-d);
@@ -3547,7 +3556,7 @@ function update(dt){
   tickAchievements(dt);
 
   // 地區環境音（風聲頻率跟地區）
-  { const z=regionAt(player.x,player.y).id; if(G._zone!==z){ G._zone=z; try{ if(typeof AudioFX!=='undefined' && AudioFX.setZone) AudioFX.setZone(z); }catch(e){} } }
+  { const z=regionAt(player.x,player.y).id; if(G._zone!==z){ G._zone=z; try{ if(typeof AudioFX!=='undefined' && AudioFX.setZone) AudioFX.setZone(z); }catch(e){} if(typeof showRegionBanner==='function') showRegionBanner(z); } }
   // 路牌解鎖（行近 170px）
   for(const tp of TRAVEL){ if(dist(player,tp) < 170) unlockTravel(tp); }
   // 狼人變身動畫
@@ -4003,6 +4012,18 @@ const REGION_DEFS=[
   {id:'tower', x:4700, y:900, r:580, rgb:[62,86,150], a:.090},
   {id:'camp', x:4850, y:3060, r:500, rgb:[176,108,54], a:.060}
 ];
+const REGION_NAMES={village:'霧沼村莊', mill:'舊磨坊', graveyard:'墓園', pond:'靜水池塘', tower:'廢塔', camp:'伐木營地', forest:'霧森林'};
+let _regionBannerTimer=null;
+function showRegionBanner(id){
+  try{
+    const el=document.getElementById('regionBanner'); if(!el) return;
+    el.textContent=REGION_NAMES[id]||REGION_NAMES.forest;
+    el.classList.add('on');
+    if(_regionBannerTimer) clearTimeout(_regionBannerTimer);
+    _regionBannerTimer=setTimeout(()=>{ try{ el.classList.remove('on'); }catch(e){} }, 2600);
+  }catch(e){}
+}
+function hideRegionBanner(){ try{ const el=document.getElementById('regionBanner'); if(el) el.classList.remove('on'); if(_regionBannerTimer) clearTimeout(_regionBannerTimer); }catch(e){} }
 function regionAt(wx,wy){
   let best={id:'forest', rgb:[40,80,66], a:.018, w:0};
   for(const r of REGION_DEFS){
@@ -4473,7 +4494,8 @@ function draw(){
   if(G.rain>0 && !reducedMotion() && !lowFx()){
     ctx.strokeStyle='rgba(175,195,215,.18)'; ctx.lineWidth=1;
     ctx.beginPath();
-    for(let i=0;i<70;i++){
+    const nd=Math.max(12,Math.round((G.rain||.55)*110));
+    for(let i=0;i<nd;i++){
       const rx=(i*137.5 + (G.time*520)%VW)%VW;
       const ry=(i*83.7 + (G.time*880)%VH)%VH;
       ctx.moveTo(rx,ry); ctx.lineTo(rx-2.5,ry+11);
@@ -6714,6 +6736,13 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.35: 地區名牌／動態雨勢
+  { showRegionBanner('tower'); const el=document.getElementById('regionBanner');
+    const on=!!el && el.classList.contains('on') && el.textContent.indexOf('廢塔')>=0;
+    hideRegionBanner(); const off=!!el && !el.classList.contains('on');
+    ok('地區名牌', on && off, 'on='+on+' off='+off);
+  }
 
   // v0.34: 圖鑑擊殺數
   { const k0=Object.assign({},G.killsByType), b0=Object.assign({},G.bestiary);
