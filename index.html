@@ -401,6 +401,12 @@
   body.high-contrast .pname{color:#fff}
   body.photo #hud{opacity:0 !important}
   body.photo #title{opacity:0 !important}
+  #photoExit{display:none;position:absolute;right:24px;top:22px;z-index:9;pointer-events:auto;cursor:pointer;align-items:center;justify-content:center;
+    min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(200,162,74,.55);background:rgba(8,12,16,.82);color:#f0d9a0;
+    font-family:"Microsoft JhengHei",sans-serif;font-size:12px;letter-spacing:2px;text-shadow:0 1px 3px #000}
+  body.photo #photoExit{display:inline-flex}
+  #photoExit:hover{background:rgba(200,162,74,.24);border-color:rgba(232,201,116,.8)}
+  body.small-screen #photoExit{min-height:calc(60px*var(--uiScale,1));padding:0 calc(18px*var(--uiScale,1));font-size:calc(13px*var(--uiScale,1))}
   /* modal 面板唔用 HUD 半透明底（#hud .panel 特權蓋過 id rule，之前世界會透出影響可讀性） */
   #hud #invPanel,#hud #journalPanel,#hud #smithPanel,#hud #travelPanel,#hud #savePanel,#hud #settingsPanel,#hud #controlsPanel,#hud #rumblePanel,#hud #achPanel,#hud #helpPanel{
     background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985))}
@@ -744,7 +750,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.58.0 · 208 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.59.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -756,6 +762,7 @@
       <div class="tstart">按 <b>ENTER</b> 重新開始</div>
     </div>
   </div>
+  <button id="photoExit" type="button" title="退出相片模式">退出相片模式</button>
 </div>
 
 <script>
@@ -6904,6 +6911,13 @@ function runSelfTest(){
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.59: 相片模式退出掣
+  { const pe=document.getElementById('photoExit'); if(typeof PHOTO_ON!=='undefined' && PHOTO_ON) togglePhoto();
+    const off0=!document.body.classList.contains('photo'); togglePhoto(); const shown=document.body.classList.contains('photo') && !!pe && getComputedStyle(pe).display!=='none';
+    if(pe) pe.click(); const closed=(typeof PHOTO_ON!=='undefined' ? PHOTO_ON===false : true) && !document.body.classList.contains('photo');
+    ok('相片模式退出掣', off0 && shown && closed, 'shown='+shown+' closed='+closed);
+  }
+
   // v0.53: 獵魔人手冊內容同步
   { const h=document.getElementById('helpPanel'); const txt=h?h.textContent:'';
     const okH=txt.indexOf('16 個成就')>=0 && txt.indexOf('新遊戲+')>=0 && txt.indexOf('亞登')>=0 && txt.indexOf('存檔碼')>=0 && txt.indexOf('低特效模式')>=0 && txt.indexOf('筆記殘頁')>=0;
@@ -7810,6 +7824,11 @@ try{
       else if(a==='settings'){ if(G.mode==='title' && typeof openSettings==='function') openSettings(); }
     });
   });
+}catch(e){}
+// v0.59：相片模式退出掣（滑鼠／觸控；鍵盤 P 仍然可切換）
+try{
+  const pe=document.getElementById('photoExit');
+  if(pe) pe.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); if(typeof togglePhoto==='function') togglePhoto(); });
 }catch(e){}
 // 觸控／滑鼠都可以點畫面開始、繼續、重試（純觸控機之前完全入唔到場）
 ['title','prologue','over'].forEach(id=>{
