@@ -672,7 +672,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.30.0 · 182 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.31.0 · 185 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1302,7 +1302,7 @@ const G = {
   dialog:null, toastTimer:0, bossOn:false, helped:false,
   saveTimer:0, journal:false, prologue:false,
   clickFx:[], minimapT:0, music:0, useDirs:true, _bossMusic:false, transform:null, flash:0,
-  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, fxIgnis:0, fxAard:0, fxQuen:0
+  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
 };
 
 const player = {
@@ -1595,6 +1595,7 @@ function resetGame(){
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
   G.transform=null;
   G.bestiary={};
+  G.stats={time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0};
   G.fxIgnis=0; G.fxAard=0; G.fxQuen=0;
   G.toastTimer=0; G.shake=0; G.hitStop=0; G.saveTimer=0; G.rain=0.55; G.clickFx=[]; G.music=0;
   G.diff = DIFFICULTIES[SETTINGS.difficulty]?SETTINGS.difficulty:'normal';
@@ -2052,6 +2053,7 @@ function hitEnemy(e, dmg, kb, ang){
     return;
   }
   e.hp-=dmg;
+  if(G.stats){ G.stats.damageDealt+=Math.round(dmg); }
   e.flash=.12;
   e.aggro=true;
   e.x+=Math.cos(ang)*Math.min(26,kb*.06);
@@ -2061,6 +2063,7 @@ function hitEnemy(e, dmg, kb, ang){
   G.hitStop=.045; G.shake=Math.max(G.shake,4);
   const strongHit = !!(player.atk && player.atk.kind==='strong');
   G.combo=(G.combo||0)+1; G.comboT=2.2;
+  if(G.stats && G.combo>(G.stats.bestCombo||0)) G.stats.bestCombo=G.combo;
   spawnHitRing(e.x+Math.cos(ang)*6, e.y-e.r*.45, Math.max(10,e.r*.55), strongHit?'255,220,150':'255,240,215');
   addBloodDecal(e.x, e.y+6, rand(3,7));
   for(let si=0;si<(strongHit?7:4);si++){
@@ -2174,6 +2177,7 @@ function hurtPlayer(dmg, fromX, fromY, preScaled){
     return;
   }
   player.hp-=dmg;
+  if(G.stats){ G.stats.damageTaken+=Math.round(dmg); }
   player.iframe=.55;
   player.hurtFlash=.6;
   G.shake=Math.max(G.shake,9);
@@ -2187,7 +2191,7 @@ function hurtPlayer(dmg, fromX, fromY, preScaled){
   if(player.hp<=0){ player.hp=0; playerDie(); }
 }
 function playerDie(){
-  player.dead=true; G.mode='dead'; AudioFX.die();
+  player.dead=true; G.mode='dead'; if(G.stats) G.stats.deaths=(G.stats.deaths||0)+1; AudioFX.die();
   document.getElementById('overKicker').textContent='YOU DIED';
   document.getElementById('overTitle').textContent='你死了';
   document.getElementById('overStats').innerHTML='霧沼的霧吞沒了灰狼。<br>按 ENTER 由最近存檔重試。';
@@ -2199,7 +2203,7 @@ function playerDie(){
 function drinkPotion(){
   if(player.hp>=player.maxHp){ toast('生命已滿'); return; }
   if(player.potions>0){
-    player.potions--; player.potionHeal=4.0;
+    player.potions--; player.potionHeal=4.0; if(G.stats) G.stats.potions=(G.stats.potions||0)+1;
     floatText(player.x,player.y-40,'獵草藥水','#7fc78a');
     AudioFX.quen(); if(AudioFX.heal) AudioFX.heal(); updateHUD(); return;
   }
@@ -2970,7 +2974,7 @@ function saveGame(slot){
       claws:props.filter(p=>p.kind==='claw').map(p=>!!p.taken),
       dead:enemies.filter(e=>e.state==='dead').map(e=>e.uid),
       loot:loot.map(l=>({x:Math.round(l.x), y:Math.round(l.y), item:l.item})),
-      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}};
+      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}};
     const s=slot||CUR_SLOT;
     unmarkCloudDeleted(s);
     storageSet(JSON.stringify(data), s);
@@ -2996,6 +3000,7 @@ function loadGame(slot){
   if(d.side) G.side=Object.assign({stage:0,cr:0,bogcrone:false}, d.side);
   if(d.were) G.were=Object.assign({stage:0,marks:0,outcome:null}, d.were);
   if(d.bestiary && typeof d.bestiary==='object') G.bestiary=Object.assign({}, G.bestiary, d.bestiary);
+  if(d.stats && typeof d.stats==='object') G.stats=Object.assign({time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, d.stats);
   ensureCuredHusband();
   if(d.travel){ G.travel=Object.assign({unlocked:['village'],last:'village'}, d.travel); }
   if(!G.travel.unlocked.includes('village')) G.travel.unlocked.push('village');
@@ -3056,7 +3061,8 @@ const ACHIEVEMENTS=[
   {id:'cure_werewolf', steam:'ACH_CURE_WEREWOLF', name:'解除詛咒', desc:'治好狼人', icon:'🌙'},
   {id:'side_complete', steam:'ACH_SIDE_COMPLETE', name:'四處奔走', desc:'完成全部四個支線委託', icon:'🗺'},
   {id:'full_gear', steam:'ACH_FULL_GEAR', name:'全副武裝', desc:'同時裝備銀刃與狼紋護甲', icon:'🛡'},
-  {id:'scholar', steam:'ACH_SCHOLAR', name:'霧沼博物學家', desc:'遇過圖鑑全部 7 種魔物', icon:'📖'}
+  {id:'scholar', steam:'ACH_SCHOLAR', name:'霧沼博物學家', desc:'遇過圖鑑全部 7 種魔物', icon:'📖'},
+  {id:'hard_clear', steam:'ACH_HARD_CLEAR', name:'困難：霧散', desc:'以困難難度完成主線', icon:'🔥'}
 ];
 const ACH_KEY_REAL='whitewolf_achievements';
 let ACH_KEY=ACH_KEY_REAL;
@@ -3098,6 +3104,7 @@ function checkAchievements(){
   if(G.side.stage===3 && G.pond.stage===3 && G.were.stage===4 && G.tower.stage===2) unlockAchievement('side_complete');
   if(player.inv && player.inv.sword && player.inv.armor) unlockAchievement('full_gear');
   if(typeof BESTIARY!=='undefined' && G.bestiary && BESTIARY.every(b=>G.bestiary[b.type])) unlockAchievement('scholar');
+  if(G.quest>=9 && G.diff==='hard') unlockAchievement('hard_clear');
   return ACHIEVEMENTS.filter(a=>achUnlocked(a.id)).length;
 }
 function tickAchievements(dt){
@@ -3386,6 +3393,10 @@ function showEnding(kind){
   document.getElementById('overStats').innerHTML=
     e.b + '<br><br>擊殺　<b>'+G.kills+'</b>　·　等級　<b>LV '+G.level+'</b>　·　報酬　<b>'+G.gold+' 克朗</b><br>'+
     '選擇　<b>'+choice+'</b>　·　夜泣之心　<b>'+seal+'</b>';
+  if(G.stats){
+    const st=G.stats; const mm=Math.floor((st.time||0)/60), ss=Math.floor((st.time||0)%60);
+    document.getElementById('overStats').innerHTML += '<br><span style="color:#9f957e;font-size:12px">歷程　'+mm+' 分 '+String(ss).padStart(2,'0')+' 秒　·　輸出 '+Math.round(st.damageDealt||0)+'　·　承受 '+Math.round(st.damageTaken||0)+'　·　藥水 '+(st.potions||0)+'　·　死亡 '+(st.deaths||0)+'　·　最高連擊 '+(st.bestCombo||0)+'</span>';
+  }
   document.getElementById('over').classList.remove('hidden');  if(typeof checkAchievements==='function') checkAchievements();
 }
 
@@ -3480,6 +3491,7 @@ function update(dt){
 
   if(G.mode!=='play') return;
 
+  if(G.stats) G.stats.time=(G.stats.time||0)+dt;
   // 藥水回復
   if(player.potionHeal>0){
     player.potionHeal-=d;
@@ -6644,6 +6656,35 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.31: 歷程統計＋困難通關成就
+  { const st0=G.stats, ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
+    G.stats={time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}; G.combo=0; G.comboT=0; hitRings=[];
+    const dummy=spawnEnemy('bogdweller',0,0); dummy.hp=9999; dummy.maxHp=9999; enemies.push(dummy);
+    hitEnemy(dummy,15,60,0); hitEnemy(dummy,15,60,0);
+    const dmgOk=G.stats.damageDealt===30 && G.stats.bestCombo===2;
+    enemies=enemies.filter(x=>x!==dummy);
+    const hp0=player.hp, if0=player.iframe, sh0=player.shield, d0=G.diff;
+    setDifficulty('normal',{silent:true,noRescale:true}); player.hp=100; player.iframe=0; player.shield=0; hurtPlayer(10,0,0);
+    const takenOk=G.stats.damageTaken===10 && player.hp===90;
+    player.hp=hp0; player.iframe=if0; player.shield=sh0; setDifficulty(d0,{silent:true,noRescale:true});
+    G.stats=st0; G.ach={unlocked:JSON.parse(ach0)};
+    try{ if(ls0===null) localStorage.removeItem(ACH_KEY); else localStorage.setItem(ACH_KEY, ls0); }catch(e){}
+    ok('歷程統計累積', dmgOk && takenOk, 'dmg='+dmgOk+' taken='+takenOk);
+  }
+  { const ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
+    const diff0=G.diff, q0=G.quest, truth0=G.story.truth, seal0=G.story.seal;
+    G.ach={unlocked:{}}; setDifficulty('hard',{silent:true,noRescale:true}); G.quest=9; G.story.truth=true; G.story.seal=false;
+    checkAchievements(); const got=achUnlocked('hard_clear');
+    setDifficulty(diff0,{silent:true,noRescale:true}); G.quest=q0; G.story.truth=truth0; G.story.seal=seal0; G.ach={unlocked:JSON.parse(ach0)};
+    try{ if(ls0===null) localStorage.removeItem(ACH_KEY); else localStorage.setItem(ACH_KEY, ls0); }catch(e){}
+    ok('困難通關成就', got, 'hard_clear='+got);
+  }
+  { const st0=G.stats, save3=storageGet(3); G.mode='play'; G.stats=Object.assign({},G.stats,{damageDealt:777}); saveGame(3);
+    let saved=false; try{ saved=JSON.parse(storageGet(3)).stats.damageDealt===777; }catch(e){}
+    clearSave(3); if(save3!=null) storageSet(save3,3); else clearSave(3); G.stats=st0; G.mode='play';
+    ok('歷程統計寫入存檔', saved, 'saved='+saved);
+  }
 
   // v0.29: 低特效模式
   { const s0=!!SETTINGS.lowFx; SETTINGS.lowFx=true; applySettings();
