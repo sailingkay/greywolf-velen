@@ -116,6 +116,7 @@
   .tmbtn{background:rgba(8,12,16,.55);border:1px solid rgba(200,162,74,.4);color:#d9c79c;font-family:"Microsoft JhengHei",sans-serif;font-size:12px;letter-spacing:3px;padding:7px 17px;border-radius:2px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
   .tmbtn:hover{background:rgba(200,162,74,.2);border-color:rgba(232,201,116,.75);color:#f6e7c2}
   .tmbtn:active{background:rgba(200,162,74,.32)}
+  .tmbtn.armed{background:rgba(150,48,40,.48);border-color:rgba(244,150,120,.9);color:#ffe6d8}
   .trecord{font-size:11px;letter-spacing:2px;color:#b89a60;margin:-12px 0 18px;text-shadow:0 2px 8px #000;line-height:1.7}
   .tctrl{font-size:11.5px;color:#8d8673;letter-spacing:1px;line-height:2}
   .tnote{margin-top:26px;font-size:10.5px;color:#a39d8a;letter-spacing:1px}
@@ -751,7 +752,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.63.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.64.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1887,7 +1888,7 @@ addEventListener('keydown', e=>{
   if(e.code==='KeyP' && typeof togglePhoto==='function' && (G.mode==='play' || G.mode==='title')){ togglePhoto(); return; }
   if(e.code==='Enter'){ uiConfirm(); return; }
   if(e.code==='Escape'){ uiBack(); return; }
-  if(G.mode==='title' && e.code==='KeyN'){ clearSave(); startGame(true); return; }
+  if(G.mode==='title' && e.code==='KeyN'){ if(typeof confirmNewGame==='function'){ confirmNewGame(); return; } clearSave(); startGame(true); return; }
   // S 預設係「向後」，所以用 O 開存檔；S 只喺被改到冇綁定時做後備。
   if((G.mode==='title'||G.mode==='play') && (e.code==='KeyO' || (e.code==='KeyS' && !act))){ openSavePanel(); return; }
   if(G.mode==='save' && (e.code==='KeyO'||e.code==='KeyS')){ closeSavePanel(); return; }
@@ -7652,6 +7653,26 @@ function startNgPlus(){
   clearSave();
   startGame(true, {ng:ngNext, carry});
 }
+/* ---- v0.64：新遊戲二次確認（避免一按／一鍵清走存檔） ---- */
+let NEWGAME_ARM=0;
+function resetNewGameLabel(){ try{ const b=document.querySelector('#titleMenu .tmbtn[data-tm="new"]'); if(b){ b.textContent='新遊戲'; b.classList.remove('armed'); } }catch(e){} }
+function confirmNewGame(){
+  try{
+    const now=Date.now();
+    const armed=NEWGAME_ARM>0 && (now-NEWGAME_ARM)<2600;
+    if(!hasSave() || armed){
+      NEWGAME_ARM=0; resetNewGameLabel();
+      clearSave(); startGame(true);
+      return true;
+    }
+    NEWGAME_ARM=now;
+    const b=document.querySelector('#titleMenu .tmbtn[data-tm="new"]');
+    if(b){ b.textContent='再按一次清檔'; b.classList.add('armed'); }
+    if(typeof toast==='function') toast('清除存檔？','2.5 秒內再按一次「新遊戲」或 N 確認');
+    setTimeout(()=>{ try{ if(NEWGAME_ARM===now){ NEWGAME_ARM=0; resetNewGameLabel(); } }catch(e){} }, 2600);
+    return false;
+  }catch(e){ try{ clearSave(); startGame(true); }catch(er){} return true; }
+}
 function refreshTitleMenu(){
   try{
     const b=document.getElementById('tmNgPlus'); if(!b) return;
@@ -7821,7 +7842,7 @@ try{
     b.addEventListener('pointerdown', e=>{ e.stopPropagation(); });
     // click 同時覆蓋：滑鼠、觸控、以及鍵盤 Tab→Enter／Space（native button click）
     b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
-      if(a==='new'){ try{ clearSave(); }catch(er){} startGame(true); }
+      if(a==='new'){ if(typeof confirmNewGame==='function'){ confirmNewGame(); } else { try{ clearSave(); }catch(er){} startGame(true); } }
       else if(a==='ngplus'){ if(typeof startNgPlus==='function') startNgPlus(); }
       else if(a==='ach'){ if(typeof openAchievements==='function') openAchievements(); }
       else if(a==='help'){ if(typeof openHelp==='function') openHelp(); }
