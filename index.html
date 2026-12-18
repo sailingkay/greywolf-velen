@@ -730,7 +730,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.51.0 · 204 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.52.0 · 206 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3135,6 +3135,7 @@ const ACHIEVEMENTS=[
   {id:'full_gear', steam:'ACH_FULL_GEAR', name:'全副武裝', desc:'同時裝備銀刃與狼紋護甲', icon:'🛡'},
   {id:'scholar', steam:'ACH_SCHOLAR', name:'霧沼博物學家', desc:'遇過圖鑑全部 7 種魔物', icon:'📖'},
   {id:'hard_clear', steam:'ACH_HARD_CLEAR', name:'困難：霧散', desc:'以困難難度完成主線', icon:'🔥'},
+  {id:'ng_clear', steam:'ACH_NG_CLEAR', name:'輪迴者', desc:'以 NG+ 完成一次主線', icon:'🌑'},
   {id:'historian', steam:'ACH_HISTORIAN', name:'霧沼史官', desc:'收集全部 3 頁獵魔人筆記', icon:'📜'}
 ];
 const ACH_KEY_REAL='whitewolf_achievements';
@@ -3178,6 +3179,7 @@ function checkAchievements(){
   if(player.inv && player.inv.sword && player.inv.armor) unlockAchievement('full_gear');
   if(typeof BESTIARY!=='undefined' && G.bestiary && BESTIARY.every(b=>G.bestiary[b.type])) unlockAchievement('scholar');
   if(G.quest>=9 && G.diff==='hard') unlockAchievement('hard_clear');
+  if(G.quest>=9 && (G.ng||0)>=1) unlockAchievement('ng_clear');
   if(G.lore && G.lore.p1 && G.lore.p2 && G.lore.p3) unlockAchievement('historian');
   return ACHIEVEMENTS.filter(a=>achUnlocked(a.id)).length;
 }
@@ -3217,7 +3219,7 @@ function clearSave(slot){ const s=slot||CUR_SLOT, k=slotKey(s);
 function slotMeta(n){
   const raw = storageGet(n) || (!cloudDeleted(n) ? cloudRead(n) : null); if(!raw) return null;
   try{ const d = JSON.parse(raw);
-    return { level:d.level||1, gold:d.gold||0, quest:d.quest||0, ts:d.ts||0,
+    return { level:d.level||1, gold:d.gold||0, quest:d.quest||0, ts:d.ts||0, ng:d.ng||0,
              hp:Math.round(d.hp||0), maxHp:d.maxHp||0, x:Math.round(d.x||0), y:Math.round(d.y||0) };
   }catch(e){ return null; }
 }
@@ -3234,7 +3236,7 @@ function renderSavePanel(){
     const row = document.createElement('div');
     row.className = 'slotRow' + (n===CUR_SLOT ? ' cur' : '');
     const meta = m
-      ? '<b>Lv '+m.level+'</b>　'+m.gold+' 克朗　任務 '+m.quest+'/9<br><span style="color:#8f8877">'+slotDate(m.ts)+'　HP '+m.hp+'/'+m.maxHp+'</span>'
+      ? '<b>Lv '+m.level+'</b>　'+m.gold+' 克朗　任務 '+m.quest+'/9'+(m.ng?'　·　NG+'+m.ng:'')+'<br><span style="color:#8f8877">'+slotDate(m.ts)+'　HP '+m.hp+'/'+m.maxHp+'</span>'
       : '<span class="empty">（空）</span>';
     row.innerHTML = '<div class="slotNo">'+n+'</div><div class="slotMeta">'+meta+'</div>';
     const btns = document.createElement('div'); btns.className = 'slotBtns';
@@ -6882,6 +6884,20 @@ function runSelfTest(){
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.52: NG+ 通關成就＋存檔槽 NG+ 標示
+  { const ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
+    const diff0=G.diff, q0=G.quest, ng0=G.ng;
+    G.ach={unlocked:{}}; G.diff='normal'; G.quest=9; G.ng=1; checkAchievements(); const got=achUnlocked('ng_clear');
+    G.quest=q0; G.ng=ng0; G.diff=diff0; G.ach={unlocked:JSON.parse(ach0)};
+    try{ if(ls0===null) localStorage.removeItem(ACH_KEY); else localStorage.setItem(ACH_KEY, ls0); }catch(e){}
+    ok('NG+ 通關成就（輪迴者）', got===true, 'ng_clear='+got);
+  }
+  { const prev=CUR_SLOT, q0=G.quest, ng0=G.ng, save3=storageGet(3); setSlot(3); G.mode='play'; G.quest=5; G.ng=2; saveGame(3); renderSavePanel();
+    const txt=document.getElementById('saveList').textContent||''; const hasNg=txt.indexOf('NG+2')>=0 && txt.indexOf('任務 5/9')>=0;
+    clearSave(3); if(save3!=null) storageSet(save3,3); else clearSave(3); setSlot(prev); G.quest=q0; G.ng=ng0; G.mode='play';
+    ok('存檔槽顯示 NG+ 層數', hasNg, hasNg?'found NG+2':'missing');
+  }
 
   // v0.51: NG+ 紀錄 carry／ngPlus
   { const r0=JSON.stringify(RECORDS), ls0=(()=>{try{return localStorage.getItem(RECORDS_KEY);}catch(e){return null;}})();
