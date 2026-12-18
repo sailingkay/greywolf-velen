@@ -729,7 +729,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.49.0 · 200 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.50.0 · 201 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3412,6 +3412,25 @@ function toggleJournal(){
   if(G.mode!=='play') return;
   G.mode='journal'; renderJournal(); document.getElementById('journalPanel').classList.add('on');
 }
+/* ---- v0.50：獵魔人紀錄（跨局全域，localStorage） ---- */
+const RECORDS_KEY='whitewolf_records';
+const DEFAULT_RECORDS={clears:0,keeper:0,seal:0,truth:0,hardClears:0,bestTime:0,bestCombo:0,bestKills:0};
+let RECORDS=Object.assign({},DEFAULT_RECORDS);
+function loadRecords(){ try{ const raw=localStorage.getItem(RECORDS_KEY); if(raw){ const d=JSON.parse(raw); if(d && typeof d==='object') RECORDS=Object.assign({},DEFAULT_RECORDS,d); } }catch(e){} }
+function saveRecords(){ try{ localStorage.setItem(RECORDS_KEY, JSON.stringify(RECORDS)); }catch(e){} }
+function updateRecords(kind){
+  try{
+    RECORDS.clears=(RECORDS.clears||0)+1;
+    if(kind==='keep') RECORDS.keeper=(RECORDS.keeper||0)+1; else RECORDS.seal=(RECORDS.seal||0)+1;
+    if(G.story && G.story.truth) RECORDS.truth=(RECORDS.truth||0)+1;
+    if(G.diff==='hard') RECORDS.hardClears=(RECORDS.hardClears||0)+1;
+    const st=G.stats||{};
+    if(st.time>0 && (!RECORDS.bestTime || st.time<RECORDS.bestTime)) RECORDS.bestTime=Math.round(st.time);
+    RECORDS.bestCombo=Math.max(RECORDS.bestCombo||0, st.bestCombo||0);
+    RECORDS.bestKills=Math.max(RECORDS.bestKills||0, G.kills||0);
+    saveRecords();
+  }catch(e){}
+}
 function renderJournal(){
   const obj=document.getElementById('jObj'), body=document.getElementById('jBody');
   if(!obj||!body) return;
@@ -3448,9 +3467,9 @@ function renderJournal(){
     if(got) html+='<div class="noteRow"><b>'+n.title+'</b><span>'+n.text+'</span></div>';
     else html+='<div class="noteRow locked"><b>？？？</b><span>仲未搵到呢一頁。可能喺村莊、墓園或廢塔附近。</span></div>';
   }
+  const row=(k,v)=>'<span>'+k+'<b>'+v+'</b></span>';
   if(G.stats){
     const st=G.stats; const mm=Math.floor((st.time||0)/60), ss=Math.floor((st.time||0)%60);
-    const row=(k,v)=>'<span>'+k+'<b>'+v+'</b></span>';
     html+='<div class="jsec">本局歷程 · RUN</div><div class="statGrid">'
       +row('遊玩時間', mm+' 分 '+String(ss).padStart(2,'0')+' 秒')
       +row('擊殺', G.kills||0)
@@ -3461,6 +3480,22 @@ function renderJournal(){
       +row('死亡', st.deaths||0)
       +row('持有金幣', G.gold||0)
       +'</div>';
+  }
+  // v0.50：獵魔人紀錄（跨局）
+  html+='<div class="jsec">獵魔人紀錄 · RECORDS</div>';
+  if(RECORDS && RECORDS.clears>0){
+    const bt=RECORDS.bestTime ? (Math.floor(RECORDS.bestTime/60)+' 分 '+String(Math.floor(RECORDS.bestTime%60)).padStart(2,'0')+' 秒') : '—';
+    html+='<div class="statGrid">'
+      +row('通關次數', RECORDS.clears)
+      +row('守夜人／封印', (RECORDS.keeper||0)+' ／ '+(RECORDS.seal||0))
+      +row('真相結局', RECORDS.truth||0)
+      +row('困難通關', RECORDS.hardClears||0)
+      +row('最快通關', bt)
+      +row('單局最高連擊', RECORDS.bestCombo||0)
+      +row('單局最高擊殺', RECORDS.bestKills||0)
+      +'</div>';
+  } else {
+    html+='<div class="invHint" style="padding:6px 0">未有通關紀錄。完成主線一次，呢度會記低你嘅最佳成績。</div>';
   }
   body.innerHTML=html;
 }
@@ -3503,7 +3538,9 @@ function showEnding(kind){
     const st=G.stats; const mm=Math.floor((st.time||0)/60), ss=Math.floor((st.time||0)%60);
     document.getElementById('overStats').innerHTML += '<br><span style="color:#9f957e;font-size:12px">歷程　'+mm+' 分 '+String(ss).padStart(2,'0')+' 秒　·　輸出 '+Math.round(st.damageDealt||0)+'　·　承受 '+Math.round(st.damageTaken||0)+'　·　藥水 '+(st.potions||0)+'　·　死亡 '+(st.deaths||0)+'　·　最高連擊 '+(st.bestCombo||0)+'</span>';
   }
-  document.getElementById('over').classList.remove('hidden');  if(typeof checkAchievements==='function') checkAchievements();
+  document.getElementById('over').classList.remove('hidden');
+  if(typeof updateRecords==='function') updateRecords(kind);
+  if(typeof checkAchievements==='function') checkAchievements();
 }
 
 /* ===== 10. 粒子 / 浮字 ===== */
@@ -6367,6 +6404,7 @@ function runSelfTest(){
           localStorage.removeItem(slotKey(1)); }catch(e){} }
   migrateLegacySave();
 loadAchievements();
+if(typeof loadRecords==='function') loadRecords();
   ok('舊檔遷移', hasSave(1), 'level='+(slotMeta(1)||{}).level);
 
   // v0.10: 設定
@@ -6823,6 +6861,19 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.50: 獵魔人紀錄（跨局通關統計／最佳保留）
+  { const r0=JSON.stringify(RECORDS), ls0=(()=>{try{return localStorage.getItem(RECORDS_KEY);}catch(e){return null;}})();
+    const g={truth:G.story.truth,diff:G.diff,kills:G.kills,stats:G.stats};
+    RECORDS=Object.assign({},DEFAULT_RECORDS); G.story.truth=true; G.diff='hard'; G.kills=22; G.stats={time:754,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:11};
+    updateRecords('keep'); const r1=Object.assign({},RECORDS); renderJournal(); const body=document.getElementById('jBody').textContent||'';
+    const okR=r1.clears===1 && r1.keeper===1 && r1.truth===1 && r1.hardClears===1 && r1.bestTime===754 && r1.bestKills===22 && r1.bestCombo===11 && body.indexOf('獵魔人紀錄')>=0 && body.indexOf('12 分 34 秒')>=0 && body.indexOf('困難通關')>=0;
+    G.stats.time=900; updateRecords('lie_seal'); const r2=Object.assign({},RECORDS);
+    const bestKept=r2.bestTime===754 && r2.clears===2 && r2.keeper===1 && r2.seal===1 && r2.truth===2;
+    RECORDS=JSON.parse(r0); G.story.truth=g.truth; G.diff=g.diff; G.kills=g.kills; G.stats=g.stats; renderJournal();
+    try{ if(ls0===null) localStorage.removeItem(RECORDS_KEY); else localStorage.setItem(RECORDS_KEY,ls0); }catch(e){}
+    ok('獵魔人紀錄（通關統計／最佳保留）', okR && bestKept, 'okR='+okR+' bestKept='+bestKept+' time='+r1.bestTime);
+  }
 
   // v0.47: 法印 HUD 與觸控 .tbtn.sign 共用 class 嘅 click 衝突（fuzz seed 303 發現）
   { const m0=G.mode; G.mode='play'; const cd0={igni:signs.igni.cd,aard:signs.aard.cd,quen:signs.quen.cd}, st0=player.stam;
