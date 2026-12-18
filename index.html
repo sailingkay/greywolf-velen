@@ -112,6 +112,10 @@
   .tsub{font-family:Georgia,serif;font-style:italic;font-size:15px;color:#9f957e;letter-spacing:1px;margin-bottom:42px}
   .tstart{font-size:14px;letter-spacing:4px;color:#c8a24a;margin-bottom:30px}
   .tstart b{color:#f0d9a0;border:1px solid rgba(200,162,74,.5);padding:2px 8px;margin:0 4px}
+  .tmenu{display:flex;justify-content:center;gap:10px;margin:0 0 22px;flex-wrap:wrap}
+  .tmbtn{background:rgba(8,12,16,.55);border:1px solid rgba(200,162,74,.4);color:#d9c79c;font-family:"Microsoft JhengHei",sans-serif;font-size:12px;letter-spacing:3px;padding:7px 17px;border-radius:2px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+  .tmbtn:hover{background:rgba(200,162,74,.2);border-color:rgba(232,201,116,.75);color:#f6e7c2}
+  .tmbtn:active{background:rgba(200,162,74,.32)}
   .tctrl{font-size:11.5px;color:#8d8673;letter-spacing:1px;line-height:2}
   .tnote{margin-top:26px;font-size:10.5px;color:#a39d8a;letter-spacing:1px}
   .tver{margin-top:8px;color:#8f897a}
@@ -164,6 +168,8 @@
   .noteRow{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;line-height:1.7}
   .noteRow b{color:#e8c974;font-weight:500;min-width:112px}
   .noteRow span{color:#b9b09a}
+  .statGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px;padding:6px 0;font-size:12px;color:#b9b09a}
+  .statGrid b{color:#e8c974;font-weight:500;margin-left:8px}
   .noteRow.locked{opacity:.58}
   .beast .kills{display:block;margin-top:3px;font-size:10px;color:#8f8468;letter-spacing:.5px;white-space:nowrap}
   .beast.locked{opacity:.58}
@@ -714,10 +720,16 @@
       <h1>灰狼<span>：</span>霧沼之獸</h1>
       <div class="tsub">A dark-fantasy vertical slice · pure Canvas 2D</div>
       <div class="tstart" id="titleStart">按 <b>ENTER</b> 開始</div>
+      <div class="tmenu" id="titleMenu">
+        <button class="tmbtn" data-tm="new">新遊戲</button>
+        <button class="tmbtn" data-tm="ach">成就</button>
+        <button class="tmbtn" data-tm="help">手冊</button>
+        <button class="tmbtn" data-tm="settings">設定</button>
+      </div>
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.45.0 · 197 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.46.0 · 199 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3434,6 +3446,20 @@ function renderJournal(){
     const got=!!(G.lore && G.lore[n.id]);
     if(got) html+='<div class="noteRow"><b>'+n.title+'</b><span>'+n.text+'</span></div>';
     else html+='<div class="noteRow locked"><b>？？？</b><span>仲未搵到呢一頁。可能喺村莊、墓園或廢塔附近。</span></div>';
+  }
+  if(G.stats){
+    const st=G.stats; const mm=Math.floor((st.time||0)/60), ss=Math.floor((st.time||0)%60);
+    const row=(k,v)=>'<span>'+k+'<b>'+v+'</b></span>';
+    html+='<div class="jsec">本局歷程 · RUN</div><div class="statGrid">'
+      +row('遊玩時間', mm+' 分 '+String(ss).padStart(2,'0')+' 秒')
+      +row('擊殺', G.kills||0)
+      +row('最高連擊', st.bestCombo||0)
+      +row('傷害輸出', Math.round(st.damageDealt||0))
+      +row('承受傷害', Math.round(st.damageTaken||0))
+      +row('藥水', st.potions||0)
+      +row('死亡', st.deaths||0)
+      +row('持有金幣', G.gold||0)
+      +'</div>';
   }
   body.innerHTML=html;
 }
@@ -6797,6 +6823,20 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.46: 標題選單＋日誌本局歷程
+  { const tm=[...document.querySelectorAll('#titleMenu .tmbtn')]; const m0=G.mode; G.mode='title';
+    const achBtn=tm.find(b=>b.dataset.tm==='ach'); achBtn.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})); const achOn=document.getElementById('achPanel').classList.contains('on'); closeAchievements();
+    const helpBtn=tm.find(b=>b.dataset.tm==='help'); helpBtn.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})); const helpOn=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===true); closeHelp();
+    G.mode=m0;
+    ok('標題選單（成就／手冊）', tm.length===4 && achOn && helpOn && HELP_OPEN===false && !document.getElementById('achPanel').classList.contains('on'), 'n='+tm.length+' ach='+achOn+' help='+helpOn);
+  }
+  { const st0=G.stats; G.stats={time:125,damageDealt:777,damageTaken:123,potions:2,deaths:1,bestCombo:9}; renderJournal();
+    const body=document.getElementById('jBody').textContent||'';
+    const okS=body.indexOf('本局歷程')>=0 && body.indexOf('777')>=0 && body.indexOf('2 分 05 秒')>=0 && body.indexOf('最高連擊')>=0;
+    G.stats=st0; renderJournal();
+    ok('日誌本局歷程', okS, 'statCard');
+  }
+
   // v0.44: 觸控亞登鈕＋觸控選單（日誌／存檔／成就／手冊）
   { const aard=document.querySelector('.tbtn[data-act="aard"]'); const tb=[...document.querySelectorAll('#touchBar .tbtnmin')];
     const m0=G.mode; G.mode='play';
@@ -7547,6 +7587,18 @@ function uiBack(){
   if(G.mode==='dialog'){ closeDialog(); return true; }
   return false;
 }
+// v0.46：標題選單（新遊戲／成就／手冊／設定）— 只處理自己範圍，唔會誤觸「點畫面開始」
+try{
+  const tm=document.getElementById('titleMenu');
+  if(tm) tm.querySelectorAll('.tmbtn').forEach(b=>{
+    b.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
+      if(a==='new'){ try{ clearSave(); }catch(er){} startGame(true); }
+      else if(a==='ach'){ if(typeof openAchievements==='function') openAchievements(); }
+      else if(a==='help'){ if(typeof openHelp==='function') openHelp(); }
+      else if(a==='settings'){ if(G.mode==='title' && typeof openSettings==='function') openSettings(); }
+    });
+  });
+}catch(e){}
 // 觸控／滑鼠都可以點畫面開始、繼續、重試（純觸控機之前完全入唔到場）
 ['title','prologue','over'].forEach(id=>{
   const el=document.getElementById(id);
