@@ -577,6 +577,7 @@
         <button class="tbtnmin" data-act="save">存檔</button>
         <button class="tbtnmin" data-act="ach">成就</button>
         <button class="tbtnmin" data-act="help">手冊</button>
+        <button class="tbtnmin" data-act="photo">相片</button>
       </div>
     </div>
     <div id="prompt"><span data-hint-key="interact">E</span>　對話</div>
@@ -664,7 +665,7 @@
           <b data-hint-key="interact">E</b> 互動　<b data-hint-key="potion">R</b> 藥水　<b data-hint-key="inventory">I</b> 行囊　<b data-hint-key="journal">J</b> 日誌<br>
           <b>O</b> 存檔／設定　<b data-hint-key="mute">M</b> 靜音　<b>H</b> 本手冊　<b>P</b> 相片模式（隱藏 HUD）<br>
           <b>滑鼠</b>：左鍵點地移動／攻擊、右鍵重斬、雙擊翻滾。<br>
-          觸控：左下搖桿移動；右下 3×3＝炎印／亞登／盾印、行囊／E／翻滾、藥水／重斬／斬；底部＝日誌／存檔／成就／手冊。
+          觸控：左下搖桿移動；右下 3×3＝炎印／亞登／盾印、行囊／E／翻滾、藥水／重斬／斬；底部＝日誌／存檔／成就／手冊／相片（相片模式右上角可退出）。
         </div>
         <div><h4>法印</h4>
           <b>炎印</b>：錐形火焰，持續燃燒；燒巢穴、清夜泣最有效。<br>
@@ -750,7 +751,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.59.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.60.0 · 209 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -5878,6 +5879,7 @@ try{
       else if(a==='save'){ if(G.mode==='save') closeSavePanel(); else if(G.mode==='play'||G.mode==='title') openSavePanel(); }
       else if(a==='ach'){ if(G.mode==='ach') closeAchievements(); else if(G.mode==='play'||G.mode==='title') openAchievements(); }
       else if(a==='help'){ toggleHelp(); }
+      else if(a==='photo'){ if(typeof togglePhoto==='function') togglePhoto(); }
     });
   });
 }catch(e){}
@@ -7027,8 +7029,10 @@ function runSelfTest(){
     const m0=G.mode; G.mode='play';
     const jb=document.querySelector('.tbtnmin[data-act="journal"]'); jb.click(); const opened=G.mode==='journal'; jb.click(); const closed=G.mode!=='journal';
     const hb=document.querySelector('.tbtnmin[data-act="help"]'); hb.click(); const helpOn=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===true); hb.click(); const helpOff=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===false);
+    const pb=document.querySelector('.tbtnmin[data-act="photo"]'); const pe=document.getElementById('photoExit');
+    pb.click(); const photoOn=(typeof PHOTO_ON!=='undefined' && PHOTO_ON===true && document.body.classList.contains('photo') && !!pe && getComputedStyle(pe).display!=='none'); pe.click(); const photoOff=(typeof PHOTO_ON!=='undefined' && PHOTO_ON===false && !document.body.classList.contains('photo'));
     if(m0!=='play'){ G.mode=m0; }
-    ok('觸控亞登鈕＋選單', !!aard && tb.length===4 && opened && closed && helpOn && helpOff, 'aard='+!!aard+' tb='+tb.length+' j='+opened+'/'+closed+' help='+helpOn+'/'+helpOff);
+    ok('觸控亞登鈕＋選單（含相片）', !!aard && tb.length===5 && opened && closed && helpOn && helpOff && photoOn && photoOff, 'aard='+!!aard+' tb='+tb.length+' j='+opened+'/'+closed+' help='+helpOn+'/'+helpOff+' photo='+photoOn+'/'+photoOff);
   }
 
   // v0.42: Boss 登場名牌
