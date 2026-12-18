@@ -343,6 +343,10 @@
   .tbtn:active,.tbtn.hit{background:radial-gradient(circle at 40% 30%, rgba(150,110,40,.95), rgba(40,26,10,.95))}
   .tbtn.sign{color:#ffd8a8}
   .tbtn.big{width:88px;height:88px;margin:-8px}
+  .touchbar{display:none}
+  body.touchmode .touchbar{display:flex;position:absolute;left:50%;bottom:24px;transform:translateX(-50%);gap:calc(10px*var(--uiScale,1));z-index:6;pointer-events:auto}
+  .tbtnmin{height:calc(40px*var(--uiScale,1));padding:0 calc(14px*var(--uiScale,1));border-radius:calc(10px*var(--uiScale,1));border:1px solid rgba(200,162,74,.5);background:rgba(8,12,16,.82);color:#e8d9b4;font-size:calc(13px*var(--uiScale,1));letter-spacing:2px;font-family:"Microsoft JhengHei",sans-serif;cursor:pointer;touch-action:none;user-select:none}
+  .tbtnmin:active{background:rgba(200,162,74,.28)}
   .tbtn.cool{color:rgba(240,230,205,.32)}
   .tbtn.cool::after{content:attr(data-cd);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,7,10,.58);border-radius:50%;color:#fff3d6;font-size:16px;font-weight:600;letter-spacing:0;text-shadow:0 1px 4px #000}
   .tbtn[data-act="potion"]::after{content:attr(data-cnt);position:absolute;top:-5px;right:-7px;background:rgba(8,12,16,.94);border:1px solid rgba(200,162,74,.55);border-radius:9px;padding:1px 5px;font-size:10px;color:#f0d9a0;font-weight:600;letter-spacing:0}
@@ -542,6 +546,7 @@
       <div id="stick"><div id="knob"></div></div>
       <div class="tbtns">
         <button class="tbtn sign" data-act="igni">炎印</button>
+        <button class="tbtn sign" data-act="aard">亞登</button>
         <button class="tbtn sign" data-act="quen">盾印</button>
         <button class="tbtn" data-act="inv">行囊</button>
         <button class="tbtn" data-act="interact" data-hint-key="interact">E</button>
@@ -549,6 +554,12 @@
         <button class="tbtn" data-act="potion">藥水</button>
         <button class="tbtn big" data-act="fast" style="grid-row:3;grid-column:3">斬</button>
         <button class="tbtn big" data-act="heavy" style="grid-row:3;grid-column:2">重斬</button>
+      </div>
+      <div class="touchbar" id="touchBar">
+        <button class="tbtnmin" data-act="journal">日誌</button>
+        <button class="tbtnmin" data-act="save">存檔</button>
+        <button class="tbtnmin" data-act="ach">成就</button>
+        <button class="tbtnmin" data-act="help">手冊</button>
       </div>
     </div>
     <div id="prompt"><span data-hint-key="interact">E</span>　對話</div>
@@ -706,7 +717,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.43.0 · 196 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.44.0 · 197 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -5743,7 +5754,20 @@ function touchAct(act){
   stick.addEventListener('pointerup', up);
   stick.addEventListener('pointercancel', up);
 
-  document.querySelectorAll('.tbtn').forEach(btn => {
+  // v0.44：觸控選單（日誌／存檔／成就／手冊）
+try{
+  const tbar=document.getElementById('touchBar');
+  if(tbar) tbar.querySelectorAll('.tbtnmin').forEach(b=>{
+    b.addEventListener('click', (e)=>{ e.preventDefault(); e.stopPropagation();
+      const a=b.getAttribute('data-act');
+      if(a==='journal'){ if(G.mode==='journal') toggleJournal(); else if(G.mode==='play') toggleJournal(); }
+      else if(a==='save'){ if(G.mode==='save') closeSavePanel(); else if(G.mode==='play'||G.mode==='title') openSavePanel(); }
+      else if(a==='ach'){ if(G.mode==='ach') closeAchievements(); else if(G.mode==='play'||G.mode==='title') openAchievements(); }
+      else if(a==='help'){ toggleHelp(); }
+    });
+  });
+}catch(e){}
+document.querySelectorAll('.tbtn').forEach(btn => {
     const act = btn.getAttribute('data-act');
     const fire = e => {
       e.preventDefault(); e.stopPropagation();
@@ -6772,6 +6796,15 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.44: 觸控亞登鈕＋觸控選單（日誌／存檔／成就／手冊）
+  { const aard=document.querySelector('.tbtn[data-act="aard"]'); const tb=[...document.querySelectorAll('#touchBar .tbtnmin')];
+    const m0=G.mode; G.mode='play';
+    const jb=document.querySelector('.tbtnmin[data-act="journal"]'); jb.click(); const opened=G.mode==='journal'; jb.click(); const closed=G.mode!=='journal';
+    const hb=document.querySelector('.tbtnmin[data-act="help"]'); hb.click(); const helpOn=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===true); hb.click(); const helpOff=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===false);
+    if(m0!=='play'){ G.mode=m0; }
+    ok('觸控亞登鈕＋選單', !!aard && tb.length===4 && opened && closed && helpOn && helpOff, 'aard='+!!aard+' tb='+tb.length+' j='+opened+'/'+closed+' help='+helpOn+'/'+helpOff);
+  }
 
   // v0.42: Boss 登場名牌
   { showBossIntro('測試王','TEST KING'); const el=document.getElementById('bossIntro');
