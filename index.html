@@ -148,6 +148,17 @@
     color:#cfc6ae;font-size:10px;letter-spacing:1px;cursor:pointer;user-select:none}
   .abtn:hover{border-color:rgba(232,201,116,.8);color:#f0e2bb;background:rgba(200,162,74,.12)}
   .abtn b{font-size:12px;color:#e8c974;font-weight:500}
+  .abtn{position:relative}
+  .abtn .cnt{position:absolute;top:-7px;right:-8px;font-size:10px;font-weight:600;color:#f0d9a0;background:rgba(10,14,18,.94);border:1px solid rgba(200,162,74,.55);border-radius:9px;padding:1px 5px;letter-spacing:0}
+  .abtn.empty .cnt{color:#8b8576;border-color:rgba(255,255,255,.18)}
+  .jsec{margin:18px 0 2px;font-size:10px;letter-spacing:3px;color:#c8a24a;border-bottom:1px solid rgba(200,162,74,.25);padding-bottom:5px}
+  .beast{display:grid;grid-template-columns:96px 1fr auto;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;line-height:1.65}
+  .beast b{color:#efe6cd;font-weight:600}
+  .beast .desc{color:#b9b09a}
+  .beast .tip{display:block;color:#8f8468;font-size:11px;margin-top:2px}
+  .beast .bstars{color:#e8c974;letter-spacing:1px;white-space:nowrap;font-size:11px}
+  .beast.locked{opacity:.58}
+  .beast.locked b{color:#9c927b}
   #journalPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:680px;max-height:78%;overflow:auto;
     padding:24px 30px;z-index:7;background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985));
     border:1px solid rgba(200,162,74,.5);box-shadow:0 30px 90px rgba(0,0,0,.85);display:none}
@@ -330,6 +341,11 @@
   body.high-contrast .bar span{color:#fff}
   body.high-contrast .tver{color:#d8cfb8}
   body.high-contrast .pname{color:#fff}
+  /* modal 面板唔用 HUD 半透明底（#hud .panel 特權蓋過 id rule，之前世界會透出影響可讀性） */
+  #hud #invPanel,#hud #journalPanel,#hud #smithPanel,#hud #travelPanel,#hud #savePanel,#hud #settingsPanel,#hud #controlsPanel,#hud #rumblePanel,#hud #achPanel{
+    background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985))}
+  body.high-contrast #hud #invPanel,body.high-contrast #hud #journalPanel,body.high-contrast #hud #smithPanel,body.high-contrast #hud #travelPanel,body.high-contrast #hud #savePanel,body.high-contrast #hud #settingsPanel,body.high-contrast #hud #controlsPanel,body.high-contrast #hud #rumblePanel,body.high-contrast #hud #achPanel{
+    background:linear-gradient(180deg,rgba(5,8,11,.992),rgba(3,5,8,.994))}
   body.reduce-motion *{animation-duration:.001s!important;animation-iteration-count:1!important;transition:none!important}
   body.high-contrast #hint{color:rgba(246,238,216,.88)}
   body.high-contrast .tctrl,body.high-contrast .tnote,body.high-contrast .tnote em{color:#c8bea2}
@@ -407,7 +423,7 @@
     </div>
 
     <div id="actions">
-      <div class="abtn" data-act="potion"><b>R</b>藥水</div>
+      <div class="abtn" data-act="potion"><b>R</b>藥水<span class="cnt" id="potionCount">×3</span></div>
       <div class="abtn" data-act="inventory"><b>I</b>行囊</div>
       <div class="abtn" data-act="journal"><b>J</b>日誌</div>
     </div>
@@ -596,7 +612,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.22.0 · 169 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.23.0 · 173 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1215,7 +1231,7 @@ const G = {
   dialog:null, toastTimer:0, bossOn:false, helped:false,
   saveTimer:0, journal:false, prologue:false,
   clickFx:[], minimapT:0, music:0, useDirs:true, _bossMusic:false, transform:null, flash:0,
-  ach:{unlocked:{}}, achT:0, combo:0, comboT:0
+  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}
 };
 
 const player = {
@@ -1489,6 +1505,7 @@ function spawnEnemy(type, x, y){
     uid:'', blinkCd: rand(1.5,3)
   }, {});
   e.act1 = (type==='bogdweller'||type==='gnawer'||type==='bogcrone');
+  if(typeof G!=='undefined' && G && G.bestiary) G.bestiary[type]=true;
   e.isWraith = (type==='wisp'||type==='tombwisp');
   return e;
 }
@@ -1504,6 +1521,7 @@ function resetGame(){
 
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
   G.transform=null;
+  G.bestiary={};
   G.toastTimer=0; G.shake=0; G.hitStop=0; G.saveTimer=0; G.rain=0.55; G.clickFx=[]; G.music=0;
   G.diff = DIFFICULTIES[SETTINGS.difficulty]?SETTINGS.difficulty:'normal';
   G.story={truth:null, seal:null, hunterMet:false, locketFound:false, shrineDone:false};
@@ -2873,7 +2891,7 @@ function saveGame(slot){
       claws:props.filter(p=>p.kind==='claw').map(p=>!!p.taken),
       dead:enemies.filter(e=>e.state==='dead').map(e=>e.uid),
       loot:loot.map(l=>({x:Math.round(l.x), y:Math.round(l.y), item:l.item})),
-      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal'};
+      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}};
     const s=slot||CUR_SLOT;
     unmarkCloudDeleted(s);
     storageSet(JSON.stringify(data), s);
@@ -2898,6 +2916,7 @@ function loadGame(slot){
   if(d.story) G.story=Object.assign({truth:null,seal:null,hunterMet:false,locketFound:false,shrineDone:false}, d.story);
   if(d.side) G.side=Object.assign({stage:0,cr:0,bogcrone:false}, d.side);
   if(d.were) G.were=Object.assign({stage:0,marks:0,outcome:null}, d.were);
+  if(d.bestiary && typeof d.bestiary==='object') G.bestiary=Object.assign({}, G.bestiary, d.bestiary);
   ensureCuredHusband();
   if(d.travel){ G.travel=Object.assign({unlocked:['village'],last:'village'}, d.travel); }
   if(!G.travel.unlocked.includes('village')) G.travel.unlocked.push('village');
@@ -3147,6 +3166,15 @@ function renderInventory(){
   const matsEl=document.getElementById('invMats');
   if(matsEl) matsEl.textContent='礦石×'+player.mats.ore+'　皮×'+player.mats.hide+'　塵×'+player.mats.dust;
 }
+const BESTIARY=[
+  {type:'bogdweller', name:'沼屍', stars:'★☆☆', hp:36, desc:'溺死者化成的低等沼屍，成群結隊；離水太久會虛弱。', tip:'弱點：炎印（燃燒持續傷害）、銀劍。'},
+  {type:'gnawer', name:'食骸鬼', stars:'★☆☆', hp:48, desc:'速度快的食腐怪物，喜歡撲向落單的獵物。', tip:'弱點：重斬可打出大硬直；翻滾避開第一撲。'},
+  {type:'wisp', name:'夜泣', stars:'★★☆', hp:58, desc:'墳墓裡不肯走的怨念；22% 機率閃避普通攻擊。', tip:'弱點：夜泣油（傷害 ×1.5）、炎印；重斬較穩定。'},
+  {type:'bogcrone', name:'沼婆', stars:'★★★', hp:230, desc:'沼屍首領，會吐毒球，亦會近身撲擊。', tip:'弱點：重斬打硬直；毒球可以用翻滾或震印化解。'},
+  {type:'werewolf', name:'狼人', stars:'★★★', hp:320, desc:'寡婦艾蓮的丈夫。喺北邊巢穴徘徊，會跳躍突擊。', tip:'可以擊殺，或者用 3 夜泣塵＋1 銀礦石喺巢穴解除詛咒。'},
+  {type:'tombwisp', name:'墓中夜泣', stars:'★★★★', hp:430, desc:'墓園神龕下嘅古老存在；會召喚夜泣同瞬移。', tip:'先清光墓園 3 隻夜泣，再調查神龕；帶備夜泣油。'},
+  {type:'wispking', name:'夜泣王', stars:'★★★★', hp:420, desc:'廢塔石碑下嘅怨靈之王，速度高、會召喚夜泣。', tip:'保持移動避開瞬移突擊；預留藥水，重斬打斷。'}
+];
 function toggleJournal(){
   if(G.mode==='journal'){ G.mode='play'; document.getElementById('journalPanel').classList.remove('on'); return; }
   if(G.mode!=='play') return;
@@ -3172,6 +3200,15 @@ function renderJournal(){
   if(G.pond.stage>0) html+='<div class="jrow"><b>池塘</b><span>漁婦阿珍嘅委託。沼屍 '+Math.min(3,G.pond.killed)+'/3，巢'+(G.pond.nest?'已燒':'未燒')+'。</span></div>';
   if(G.tower.stage>0) html+='<div class="jrow"><b>廢塔</b><span>石碑下嘅夜泣王。'+(G.tower.stage===1?'仍未擊敗':'已消散')+'。</span></div>';
   if(G.were.stage>0) html+='<div class="jrow"><b>狼人</b><span>寡婦艾蓮的丈夫。爪痕 '+G.were.marks+'/3，'+(G.were.outcome==='cured'?'已解除詛咒':(G.were.outcome==='killed'?'已死':'下落不明'))+'。</span></div>';
+  html+='<div class="jsec">魔物圖鑑 · BESTIARY</div>';
+  for(const b of BESTIARY){
+    const seen=!!(G.bestiary && G.bestiary[b.type]);
+    if(seen){
+      html+='<div class="beast"><b>'+b.name+'</b><span class="desc">'+b.desc+'<span class="tip">'+b.tip+'</span></span><span class="bstars" title="威脅">'+b.stars+'</span></div>';
+    } else {
+      html+='<div class="beast locked"><b>？？？</b><span class="desc">尚未遭遇。<span class="tip">喺霧沼野外探索，遇到就會記錄落圖鑑。</span></span><span class="bstars">'+b.stars+'</span></div>';
+    }
+  }
   body.innerHTML=html;
 }
 function showPrologue(){
@@ -5178,7 +5215,10 @@ function _hudSignEls(){
   }
   return _signEls;
 }
+let _potionEl=null,_potionCnt=null;
 function updateHUD(){
+  if(!_potionEl){ _potionEl=document.querySelector('.abtn[data-act="potion"]'); _potionCnt=document.getElementById('potionCount'); }
+  if(_potionCnt){ const pn=Math.max(0,player.potions|0); _hudText(_potionCnt,'potionCount','×'+pn); _hudClass(_potionEl,'potionBtn','empty',pn<=0); }
   _hudStyle('hpFill','width',(player.hp/player.maxHp*100)+'%');
   _hudStyle('stFill','width',(player.stam/player.maxStam*100)+'%');
   _hudText(document.getElementById('hpTxt'),'hpTxt',Math.ceil(player.hp)+' / '+player.maxHp);
@@ -6333,6 +6373,31 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.23: modal 面板不透明（世界唔會透出）
+  { G.mode='journal'; const bg=getComputedStyle(document.getElementById('journalPanel')).backgroundImage||''; G.mode='play';
+    const opaque=bg.indexOf('rgba(12, 16, 21, 0.97')>=0 || bg.indexOf('rgba(5, 8, 11, 0.99')>=0;
+    ok('日誌面板背景不透明', opaque, bg.slice(0,48));
+  }
+
+  // v0.23: 魔物圖鑑／藥水數量
+  { const b0=Object.assign({},G.bestiary); G.bestiary={};
+    spawnEnemy('gnawer',0,0); spawnEnemy('wispking',0,0);
+    const tracked=G.bestiary.gnawer===true && G.bestiary.wispking===true && !G.bestiary.tombwisp;
+    G.bestiary={gnawer:true}; renderJournal();
+    const rows=document.querySelectorAll('#jBody .beast'); const locked=document.querySelectorAll('#jBody .beast.locked');
+    const txt=(document.getElementById('jBody').textContent||'');
+    const journalOk=rows.length===BESTIARY.length && locked.length===BESTIARY.length-1 && txt.indexOf('食骸鬼')>=0 && txt.indexOf('？？？')>=0;
+    G.bestiary=b0;
+    ok('魔物圖鑑遭遇記錄', tracked, 'gnawer='+tracked);
+    ok('日誌魔物圖鑑', journalOk, 'rows='+rows.length+' locked='+locked.length);
+  }
+  { const p0=player.potions; const cnt=document.getElementById('potionCount'); const btn=cnt?cnt.closest('.abtn'):null;
+    player.potions=0; updateHUD(); const empty=cnt && cnt.textContent==='×0' && btn && btn.classList.contains('empty');
+    player.potions=3; updateHUD(); const full=cnt && cnt.textContent==='×3' && btn && !btn.classList.contains('empty');
+    player.potions=p0; updateHUD();
+    ok('藥水數量 HUD', !!empty && !!full, 'empty='+empty+' full='+full);
+  }
 
   // v0.22: 音效 API
   { const names=['igni','aard','dodge','heal','ach','quest','thunder','setZone','getZone'];
