@@ -157,6 +157,10 @@
   .beast .desc{color:#b9b09a}
   .beast .tip{display:block;color:#8f8468;font-size:11px;margin-top:2px}
   .beast .bstars{color:#e8c974;letter-spacing:1px;white-space:nowrap;font-size:11px}
+  .noteRow{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;line-height:1.7}
+  .noteRow b{color:#e8c974;font-weight:500;min-width:112px}
+  .noteRow span{color:#b9b09a}
+  .noteRow.locked{opacity:.58}
   .beast.locked{opacity:.58}
   .beast.locked b{color:#9c927b}
   #journalPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:680px;max-height:78%;overflow:auto;
@@ -672,7 +676,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.31.0 · 185 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.32.0 · 187 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -860,6 +864,7 @@ const AudioFX = (function(){
     die(){ if(!ac||muted)return; tone(120,.8,'sawtooth',.12,40); },
     igni(){ if(!ac||muted)return; try{ const t=ac.currentTime; const s=noise(.42), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='bandpass'; f.frequency.setValueAtTime(1200,t); f.frequency.exponentialRampToValueAtTime(180,t+.4); f.Q.value=.8; g.gain.setValueAtTime(.22,t); g.gain.exponentialRampToValueAtTime(.0001,t+.42); s.connect(f).connect(g).connect(ac.destination); s.start(t); }catch(e){} tone(65,.35,'sawtooth',.09,38); },
     aard(){ if(!ac||muted)return; try{ tone(120,.32,'sine',.22,42); const s=noise(.18), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='lowpass'; f.frequency.value=260; g.gain.value=.18; s.connect(f).connect(g).connect(ac.destination); s.start(); }catch(e){} },
+    paper(){ if(!ac||muted)return; try{ const s=noise(.12), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='bandpass'; f.frequency.value=2600; f.Q.value=.7; g.gain.value=.08; s.connect(f).connect(g).connect(ac.destination); s.start(); }catch(e){} },
     dodge(){ if(!ac||muted)return; try{ const s=noise(.15), f=ac.createBiquadFilter(), g=ac.createGain(); f.type='bandpass'; f.frequency.setValueAtTime(900,ac.currentTime); f.frequency.exponentialRampToValueAtTime(2200,ac.currentTime+.12); f.Q.value=1.2; g.gain.value=.07; s.connect(f).connect(g).connect(ac.destination); s.start(); }catch(e){} },
     heal(){ if(!ac||muted)return; try{ tone(520,.22,'sine',.05,660); setTimeout(()=>{try{if(ac&&!muted)tone(780,.28,'sine',.04,900);}catch(e){}},110); }catch(e){} },
     ach(){ if(!ac||muted)return; try{ [660,880,1320].forEach((f,i)=>setTimeout(()=>{try{if(ac&&!muted)tone(f,.32,'triangle',.055);}catch(e){}},i*90)); }catch(e){} },
@@ -1073,6 +1078,9 @@ addProp({kind:'wreck', x:4960, y:3120, rot:1.1});
 addProp({kind:'barrel', x:700, y:2300});
 addProp({kind:'cart', x:640, y:2380, rot:1.2});
 addSolid({type:'circle', x:640, y:2386, r:15});
+
+// v0.32：獵魔人筆記殘頁（收集）
+[{id:'p1',x:1040,y:1238},{id:'p2',x:2880,y:1752},{id:'p3',x:4640,y:800}].forEach(o=>addProp({kind:'page', id:o.id, x:o.x, y:o.y, taken:false, seed:o.x}));
 
 /* ===== 3. 地面分塊（tile）預渲染 ===== */
 /* ---- part-06.js · 3. 地面分塊（tile）預渲染 ---- */
@@ -1302,7 +1310,7 @@ const G = {
   dialog:null, toastTimer:0, bossOn:false, helped:false,
   saveTimer:0, journal:false, prologue:false,
   clickFx:[], minimapT:0, music:0, useDirs:true, _bossMusic:false, transform:null, flash:0,
-  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
+  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, lore:{p1:false,p2:false,p3:false}, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
 };
 
 const player = {
@@ -1595,6 +1603,7 @@ function resetGame(){
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
   G.transform=null;
   G.bestiary={};
+  G.lore={p1:false,p2:false,p3:false};
   G.stats={time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0};
   G.fxIgnis=0; G.fxAard=0; G.fxQuen=0;
   G.toastTimer=0; G.shake=0; G.hitStop=0; G.saveTimer=0; G.rain=0.55; G.clickFx=[]; G.music=0;
@@ -1605,7 +1614,7 @@ function resetGame(){
   G.pond={stage:0, killed:0, nest:false};
   G.tower={stage:0};
   G.travel={unlocked:['village'], last:'village'};
-  for(const p of props){ if(p.kind==='claw') p.taken=false; if(p.kind==='pondnest') p.burnt=false; }
+  for(const p of props){ if(p.kind==='claw') p.taken=false; if(p.kind==='pondnest') p.burnt=false; if(p.kind==='page') p.taken=false; }
 
   player.gear={weapon:0, armor:0};
   player.mats={ore:0, hide:0, dust:0};
@@ -2476,6 +2485,7 @@ function interact(){
   for(const l of loot){
     if(dist(player,l)<78){ pickupLoot(l); return; }
   }
+  { const pg=props.find(p=>p.kind==='page' && !p.taken && dist(player,p)<70); if(pg){ pickupPage(pg); return; } }
   const crate=props.find(p=>p.kind==='crate' && !p.taken && G.side.stage===1 && dist(player,p)<82);
   if(crate){ pickupCrate(crate); return; }
   const claw=props.find(p=>p.kind==='claw' && !p.taken && G.were.stage===1 && dist(player,p)<72);
@@ -2974,7 +2984,7 @@ function saveGame(slot){
       claws:props.filter(p=>p.kind==='claw').map(p=>!!p.taken),
       dead:enemies.filter(e=>e.state==='dead').map(e=>e.uid),
       loot:loot.map(l=>({x:Math.round(l.x), y:Math.round(l.y), item:l.item})),
-      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}};
+      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}, lore:G.lore||null};
     const s=slot||CUR_SLOT;
     unmarkCloudDeleted(s);
     storageSet(JSON.stringify(data), s);
@@ -3001,6 +3011,8 @@ function loadGame(slot){
   if(d.were) G.were=Object.assign({stage:0,marks:0,outcome:null}, d.were);
   if(d.bestiary && typeof d.bestiary==='object') G.bestiary=Object.assign({}, G.bestiary, d.bestiary);
   if(d.stats && typeof d.stats==='object') G.stats=Object.assign({time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, d.stats);
+  if(d.lore && typeof d.lore==='object') G.lore=Object.assign({p1:false,p2:false,p3:false}, d.lore);
+  if(G.lore) for(const pg of props){ if(pg.kind==='page') pg.taken=!!G.lore[pg.id]; }
   ensureCuredHusband();
   if(d.travel){ G.travel=Object.assign({unlocked:['village'],last:'village'}, d.travel); }
   if(!G.travel.unlocked.includes('village')) G.travel.unlocked.push('village');
@@ -3062,7 +3074,8 @@ const ACHIEVEMENTS=[
   {id:'side_complete', steam:'ACH_SIDE_COMPLETE', name:'四處奔走', desc:'完成全部四個支線委託', icon:'🗺'},
   {id:'full_gear', steam:'ACH_FULL_GEAR', name:'全副武裝', desc:'同時裝備銀刃與狼紋護甲', icon:'🛡'},
   {id:'scholar', steam:'ACH_SCHOLAR', name:'霧沼博物學家', desc:'遇過圖鑑全部 7 種魔物', icon:'📖'},
-  {id:'hard_clear', steam:'ACH_HARD_CLEAR', name:'困難：霧散', desc:'以困難難度完成主線', icon:'🔥'}
+  {id:'hard_clear', steam:'ACH_HARD_CLEAR', name:'困難：霧散', desc:'以困難難度完成主線', icon:'🔥'},
+  {id:'historian', steam:'ACH_HISTORIAN', name:'霧沼史官', desc:'收集全部 3 頁獵魔人筆記', icon:'📜'}
 ];
 const ACH_KEY_REAL='whitewolf_achievements';
 let ACH_KEY=ACH_KEY_REAL;
@@ -3105,6 +3118,7 @@ function checkAchievements(){
   if(player.inv && player.inv.sword && player.inv.armor) unlockAchievement('full_gear');
   if(typeof BESTIARY!=='undefined' && G.bestiary && BESTIARY.every(b=>G.bestiary[b.type])) unlockAchievement('scholar');
   if(G.quest>=9 && G.diff==='hard') unlockAchievement('hard_clear');
+  if(G.lore && G.lore.p1 && G.lore.p2 && G.lore.p3) unlockAchievement('historian');
   return ACHIEVEMENTS.filter(a=>achUnlocked(a.id)).length;
 }
 function tickAchievements(dt){
@@ -3313,6 +3327,23 @@ function renderInventory(){
   const matsEl=document.getElementById('invMats');
   if(matsEl) matsEl.textContent='礦石×'+player.mats.ore+'　皮×'+player.mats.hide+'　塵×'+player.mats.dust;
 }
+const NOTES=[
+  {id:'p1', title:'霧沼村誌 · 殘頁', text:'舊磨坊建於神龕之上。村民填平井口，換來幾年收成；但每逢霧起，磨坊水聲似有人低語。'},
+  {id:'p2', title:'守墓人札記', text:'夜鳴唔係風聲。封印裂開之後，夜泣會循住活人嘅氣息聚集；火同銀可以驅散佢哋，但真正嘅鎖匙喺神龕下面。'},
+  {id:'p3', title:'夜泣王傳說', text:'傳說最後一位守塔人將自己獻畀黑暗，換取全塔士兵唔死。佢哋冇死，只係永遠喺度守夜——直到有人打碎石碑。'}
+];
+function pickupPage(pg){
+  if(!pg || pg.taken) return false;
+  pg.taken=true;
+  if(!G.lore) G.lore={p1:false,p2:false,p3:false};
+  G.lore[pg.id]=true;
+  const n=NOTES.find(x=>x.id===pg.id);
+  if(typeof toast==='function') toast('拾得筆記頁：'+(n?n.title:pg.id), n?n.text.slice(0,44)+'…':'');
+  if(typeof AudioFX!=='undefined' && AudioFX.paper) AudioFX.paper();
+  if(typeof checkAchievements==='function') checkAchievements();
+  if(typeof saveGame==='function') saveGame();
+  return true;
+}
 const BESTIARY=[
   {type:'bogdweller', name:'沼屍', stars:'★☆☆', hp:36, desc:'溺死者化成的低等沼屍，成群結隊；離水太久會虛弱。', tip:'弱點：炎印（燃燒持續傷害）、銀劍。'},
   {type:'gnawer', name:'食骸鬼', stars:'★☆☆', hp:48, desc:'速度快的食腐怪物，喜歡撲向落單的獵物。', tip:'弱點：重斬可打出大硬直；翻滾避開第一撲。'},
@@ -3355,6 +3386,12 @@ function renderJournal(){
     } else {
       html+='<div class="beast locked"><b>？？？</b><span class="desc">尚未遭遇。<span class="tip">喺霧沼野外探索，遇到就會記錄落圖鑑。</span></span><span class="bstars">'+b.stars+'</span></div>';
     }
+  }
+  html+='<div class="jsec">筆記殘頁 · NOTES</div>';
+  for(const n of NOTES){
+    const got=!!(G.lore && G.lore[n.id]);
+    if(got) html+='<div class="noteRow"><b>'+n.title+'</b><span>'+n.text+'</span></div>';
+    else html+='<div class="noteRow locked"><b>？？？</b><span>仲未搵到呢一頁。可能喺村莊、墓園或廢塔附近。</span></div>';
   }
   body.innerHTML=html;
 }
@@ -3640,6 +3677,7 @@ function update(dt){
   let promptText=null;
   const IK=hudKey('interact','KeyE');
   if(nearLoot) promptText=IK+'　拾取 '+((ITEMS[nearLoot.item]&&ITEMS[nearLoot.item].name)||nearLoot.item);
+  else if(props.some(p=>p.kind==='page' && !p.taken && dist(player,p)<70)) promptText=IK+'　拾取筆記頁';
   else if(!chestOpened && dist(player,chestPos)<95) promptText=IK+'　打開木箱';
   else if(G.quest===6 && dist(player,shrinePos)<95) promptText=IK+'　調查神龕';
   else if(G.were.stage===1 && props.some(p=>p.kind==='claw' && !p.taken && dist(player,p)<72)) promptText=IK+'　調查爪痕';
@@ -4557,6 +4595,7 @@ function drawEntity(e,sx,sy){
     case 'chest': drawChest(e,sx,sy); break;
     case 'grave': drawGrave(e,sx,sy); break;
     case 'loot': drawLoot(e,sx,sy); break;
+    case 'page': drawPage(e,sx,sy); break;
     case 'fence': drawFence(e,sx,sy); break;
     case 'well': drawWell(e,sx,sy); break;
     case 'cart': drawCart(e,sx,sy); break;
@@ -4896,6 +4935,20 @@ function drawLoot(l,sx,sy){
   ctx.restore();
 }
 
+function drawPage(p,sx,sy){
+  const t=G.time, bob=Math.sin(t*2.2+(p.seed||0)*.1)*2.5;
+  ctx.save(); ctx.translate(sx,sy+bob);
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=.55+.15*Math.sin(t*2);
+  ctx.drawImage(getGlow(30,'rgba(255,224,150,.8)'), -30, -46);
+  ctx.restore();
+  ctx.rotate(-.18+Math.sin(t*1.3+(p.seed||0)*.1)*.06);
+  ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(2,8,12,4,0,0,TAU); ctx.fill();
+  ctx.fillStyle='#e7d8b4'; ctx.fillRect(-9,-13,18,22); ctx.strokeStyle='#8d7953'; ctx.lineWidth=1; ctx.strokeRect(-9,-13,18,22);
+  ctx.fillStyle='rgba(90,72,44,.55)'; for(let i=0;i<4;i++) ctx.fillRect(-6,-9+i*4,12-(i===3?5:0),1.2);
+  ctx.fillStyle='#b33b2e'; ctx.fillRect(4,-13,3,6);
+  ctx.restore();
+}
 function drawFence(f,sx,sy){
   ctx.save(); ctx.translate(sx,sy); ctx.rotate(f.rot||0);
   ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0,4,34,6,0,0,TAU); ctx.fill();
@@ -6657,6 +6710,26 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.32: 筆記殘頁收集
+  { const pages=props.filter(p=>p.kind==='page');
+    ok('三頁筆記分佈', pages.length===3 && ['p1','p2','p3'].every(id=>pages.some(p=>p.id===id)) && pages.every(p=>p.taken===false), 'n='+pages.length);
+  }
+  { const saveSnap=storageGet(1), ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
+    const lore0=Object.assign({},G.lore), taken0=props.filter(p=>p.kind==='page').map(p=>p.taken), mode0=G.mode;
+    G.mode='play'; G.ach={unlocked:{}}; G.lore={p1:false,p2:false,p3:false}; props.filter(p=>p.kind==='page').forEach(p=>p.taken=false);
+    const p1=props.find(p=>p.kind==='page'&&p.id==='p1'); const picked=pickupPage(p1);
+    const loreOk=picked===true && G.lore.p1===true && p1.taken===true;
+    let saved=false; try{ const raw=JSON.parse(storageGet(1)); saved=raw.lore && raw.lore.p1===true; }catch(e){}
+    // 收集齊全 → historian
+    G.lore={p1:true,p2:true,p3:true}; checkAchievements(); const hist=achUnlocked('historian');
+    renderJournal(); const body=document.getElementById('jBody').textContent||''; const rows=document.querySelectorAll('#jBody .noteRow').length;
+    const journalOk=rows===3 && body.indexOf('霧沼村誌')>=0 && body.indexOf('筆記殘頁')>=0;
+    props.filter(p=>p.kind==='page').forEach((p,i)=>{ p.taken=taken0[i]; }); G.lore=lore0; G.ach={unlocked:JSON.parse(ach0)}; G.mode=mode0;
+    if(saveSnap!=null) storageSet(saveSnap,1); else clearSave(1);
+    try{ if(ls0===null) localStorage.removeItem(ACH_KEY); else localStorage.setItem(ACH_KEY, ls0); }catch(e){}
+    ok('筆記頁拾取／存檔／成就', loreOk && saved && hist && journalOk, 'lore='+loreOk+' saved='+saved+' hist='+hist+' journal='+journalOk);
+  }
+
   // v0.31: 歷程統計＋困難通關成就
   { const st0=G.stats, ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
     G.stats={time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}; G.combo=0; G.comboT=0; hitRings=[];
@@ -7174,6 +7247,7 @@ function startGame(fresh){
     if(pos==='tower'){ player.x=4620; player.y=980; }
     if(pos==='camp'){ player.x=4780; player.y=3000; }
    if(pos==='graveyard'){ player.x=2700; player.y=1870; }
+   if(pos==='notes'){ player.x=1060; player.y=1270; }
   }
   if(q.get('dialog')==='elder'){ setTimeout(elderDialog, 350); }
   if(q.get('dialog')==='widow'){ setTimeout(widowDialog, 350); }
