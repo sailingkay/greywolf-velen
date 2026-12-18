@@ -762,7 +762,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.68.0 · 211 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.69.0 · 211 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1890,7 +1890,13 @@ addEventListener('keydown', e=>{
   // 之前全局 uiConfirm 會搶咗 Enter（同時 native click 又 fire），Space 又被 preventDefault 擋住。
   { const ae=document.activeElement;
     const isCtl=ae && ae!==document.body && (ae.tagName==='BUTTON' || ae.tagName==='A' || ae.tagName==='SUMMARY' || ae.getAttribute('role')==='button');
-    if(isCtl && (e.code==='Enter' || e.code==='NumpadEnter' || e.code==='Space')) return;
+    if(isCtl && (e.code==='Enter' || e.code==='NumpadEnter' || e.code==='Space')){
+      // v0.68.1：按住 Enter／Space 嘅 auto-repeat 唔可以連環啟動按鈕（新遊戲確認／對話選項）
+      if(e.repeat){ e.preventDefault(); return; }
+      // play 模式入面，觸控 HUD 按鈕（.tbtn／.tbtnmin）唔好搶走 Space＝翻滾
+      const gameCtl = ae.closest && ae.closest('.tbtn, .tbtnmin');
+      if(!(e.code==='Space' && G.mode==='play' && gameCtl)) return;
+    }
   }
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
   let code=e.code;
@@ -5923,6 +5929,7 @@ try{
       else if(a==='ach'){ if(G.mode==='ach') closeAchievements(); else if(G.mode==='play'||G.mode==='title') openAchievements(); }
       else if(a==='help'){ toggleHelp(); }
       else if(a==='photo'){ if(typeof togglePhoto==='function') togglePhoto(); }
+      try{ b.blur(); }catch(er){}
     });
   });
 }catch(e){}
@@ -5932,6 +5939,7 @@ document.querySelectorAll('.tbtn').forEach(btn => {
       e.preventDefault(); e.stopPropagation();
       btn.classList.add('hit'); setTimeout(()=>btn.classList.remove('hit'), 120);
       touchAct(act);
+      try{ btn.blur(); }catch(er){}
     };
     btn.addEventListener('pointerdown', fire, { passive:false });
     btn.addEventListener('contextmenu', e => e.preventDefault());
@@ -7735,6 +7743,9 @@ function clearArmLabels(){
 function resetNewGameLabel(){ NEWGAME_ARM=0; NEWGAME_KIND=''; clearArmLabels(); }
 function confirmTitleAction(kind){
   try{
+    // v0.68.1：成就／手冊開住時，N／確認鍵先關面板，唔可以喺後面清檔或開局
+    { const ap=document.getElementById('achPanel'); if(ap && ap.classList.contains('on')){ if(typeof closeAchievements==='function') closeAchievements(); return false; } }
+    if(typeof HELP_OPEN!=='undefined' && HELP_OPEN){ if(typeof closeHelp==='function') closeHelp(); return false; }
     const now=Date.now();
     const armed=NEWGAME_ARM>0 && (now-NEWGAME_ARM)<2600 && NEWGAME_KIND===kind;
     if(!hasSave() || armed){
@@ -7928,8 +7939,8 @@ try{
     b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
       if(a==='new'){ if(typeof confirmNewGame==='function'){ confirmNewGame(); } else { try{ clearSave(); }catch(er){} startGame(true); } }
       else if(a==='ngplus'){ if(typeof confirmNgPlus==='function') confirmNgPlus(); else if(typeof startNgPlus==='function') startNgPlus(); }
-      else if(a==='ach'){ if(typeof openAchievements==='function') openAchievements(); }
-      else if(a==='help'){ if(typeof openHelp==='function') openHelp(); }
+      else if(a==='ach'){ if(typeof openAchievements==='function'){ openAchievements(); const c=document.getElementById('achClose'); if(c){ try{ c.focus({preventScroll:true}); }catch(er){ try{ c.focus(); }catch(e2){} } } } }
+      else if(a==='help'){ if(typeof openHelp==='function'){ openHelp(); const c=document.getElementById('helpClose'); if(c){ try{ c.focus({preventScroll:true}); }catch(er){ try{ c.focus(); }catch(e2){} } } } }
       else if(a==='settings'){ if(G.mode==='title' && typeof openSettings==='function') openSettings(); }
     });
   });
