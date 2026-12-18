@@ -116,6 +116,7 @@
   .tmbtn{background:rgba(8,12,16,.55);border:1px solid rgba(200,162,74,.4);color:#d9c79c;font-family:"Microsoft JhengHei",sans-serif;font-size:12px;letter-spacing:3px;padding:7px 17px;border-radius:2px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
   .tmbtn:hover{background:rgba(200,162,74,.2);border-color:rgba(232,201,116,.75);color:#f6e7c2}
   .tmbtn:active{background:rgba(200,162,74,.32)}
+  .trecord{font-size:11px;letter-spacing:2px;color:#b89a60;margin:-12px 0 18px;text-shadow:0 2px 8px #000;line-height:1.7}
   .tctrl{font-size:11.5px;color:#8d8673;letter-spacing:1px;line-height:2}
   .tnote{margin-top:26px;font-size:10.5px;color:#a39d8a;letter-spacing:1px}
   .tver{margin-top:8px;color:#8f897a}
@@ -375,6 +376,7 @@
   /* ---------- v0.56: 手機標題選單觸控目標（small-screen＋touchmode；用 --uiScale 令 44px 以上） ---------- */
   body.small-screen.touchmode .tmenu{gap:calc(8px*var(--uiScale,1));margin-bottom:calc(14px*var(--uiScale,1));flex-wrap:wrap}
   body.small-screen.touchmode .tmbtn{display:inline-flex;align-items:center;justify-content:center;font-size:calc(13px*var(--uiScale,1));letter-spacing:2px;padding:0 calc(12px*var(--uiScale,1));min-height:calc(62px*var(--uiScale,1));min-width:calc(66px*var(--uiScale,1))}
+  body.small-screen.touchmode .trecord{font-size:calc(10px*var(--uiScale,1));letter-spacing:1px;margin:calc(-4px*var(--uiScale,1)) 0 calc(10px*var(--uiScale,1))}
   /* ---------- v0.36: 細螢幕觸控 HUD 可讀性（只喺 small-screen＋touchmode） ---------- */
   body.small-screen.touchmode #vitals{transform:scale(1.32);transform-origin:top left}
   body.small-screen.touchmode #questBox{transform:scale(1.2);transform-origin:top right}
@@ -738,10 +740,11 @@
         <button class="tmbtn" data-tm="help">手冊</button>
         <button class="tmbtn" data-tm="settings">設定</button>
       </div>
+      <div class="trecord" id="titleRecord" style="display:none"></div>
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.57.0 · 207 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.58.0 · 208 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3456,14 +3459,16 @@ function updateRecords(kind){
     if(G.story && G.story.truth) RECORDS.truth=(RECORDS.truth||0)+1;
     if(G.diff==='hard') RECORDS.hardClears=(RECORDS.hardClears||0)+1;
     const st=G.stats||{};
-    if(st.time>0 && (!RECORDS.bestTime || st.time<RECORDS.bestTime)) RECORDS.bestTime=Math.round(st.time);
-    RECORDS.bestCombo=Math.max(RECORDS.bestCombo||0, st.bestCombo||0);
-    RECORDS.bestKills=Math.max(RECORDS.bestKills||0, G.kills||0);
+    const flags={newBestTime:false,newBestCombo:false,newBestKills:false};
+    if(st.time>0 && (!RECORDS.bestTime || st.time<RECORDS.bestTime)){ RECORDS.bestTime=Math.round(st.time); flags.newBestTime=true; }
+    if((st.bestCombo||0)>(RECORDS.bestCombo||0)){ RECORDS.bestCombo=st.bestCombo||0; flags.newBestCombo=true; }
+    if((G.kills||0)>(RECORDS.bestKills||0)){ RECORDS.bestKills=G.kills||0; flags.newBestKills=true; }
     RECORDS.ngPlus=Math.max(RECORDS.ngPlus||0, G.ng||0);
     try{ RECORDS.carry={gear:Object.assign({weapon:0,armor:0}, player.gear||{}), gold:G.gold||0, inv:JSON.parse(JSON.stringify(player.inv||{})), mats:Object.assign({ore:0,hide:0,dust:0}, player.mats||{})}; }catch(e){}
     saveRecords();
     if(typeof refreshTitleMenu==='function') refreshTitleMenu();
-  }catch(e){}
+    return flags;
+  }catch(e){ return {newBestTime:false,newBestCombo:false,newBestKills:false}; }
 }
 function renderJournal(){
   const obj=document.getElementById('jObj'), body=document.getElementById('jBody');
@@ -3574,7 +3579,10 @@ function showEnding(kind){
     document.getElementById('overStats').innerHTML += '<br><span style="color:#9f957e;font-size:12px">歷程　'+mm+' 分 '+String(ss).padStart(2,'0')+' 秒　·　輸出 '+Math.round(st.damageDealt||0)+'　·　承受 '+Math.round(st.damageTaken||0)+'　·　藥水 '+(st.potions||0)+'　·　死亡 '+(st.deaths||0)+'　·　最高連擊 '+(st.bestCombo||0)+'</span>';
   }
   document.getElementById('over').classList.remove('hidden');
-  if(typeof updateRecords==='function') updateRecords(kind);
+  let recFlags=null;
+  if(typeof updateRecords==='function') recFlags=updateRecords(kind);
+  if(recFlags){ const bits=[]; if(recFlags.newBestTime) bits.push('最快通關'); if(recFlags.newBestKills) bits.push('單局最高擊殺'); if(recFlags.newBestCombo) bits.push('單局最高連擊');
+    if(bits.length) document.getElementById('overStats').innerHTML += '<br><span style="color:#e8c974;font-size:12px">獵魔人紀錄更新　·　'+bits.join('　·　')+'</span>'; }
   if(typeof checkAchievements==='function') checkAchievements();
 }
 
@@ -6902,6 +6910,19 @@ function runSelfTest(){
     ok('獵魔人手冊內容同步', okH, 'len='+txt.length);
   }
 
+  // v0.58: 獵魔人紀錄新紀錄旗標／結局提示／標題紀錄列
+  { const r0=JSON.stringify(RECORDS), ls0=(()=>{try{return localStorage.getItem(RECORDS_KEY);}catch(e){return null;}})();
+    const g={truth:G.story.truth,diff:G.diff,kills:G.kills,stats:G.stats,ng:G.ng};
+    RECORDS=Object.assign({},DEFAULT_RECORDS); G.story.truth=false; G.diff='normal'; G.kills=5; G.stats={time:100,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:3};
+    const f1=updateRecords('truth_seal'); const tr=document.getElementById('titleRecord'); const recLine=!!tr && getComputedStyle(tr).display!=='none' && tr.textContent.indexOf('通關 1 次')>=0 && tr.textContent.indexOf('最快通關')>=0;
+    const firstOk=f1.newBestTime===true && f1.newBestCombo===true && f1.newBestKills===true && recLine;
+    G.kills=4; G.stats={time:120,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:2};
+    const f2=updateRecords('truth_seal'); const secondOk=f2.newBestTime===false && f2.newBestCombo===false && f2.newBestKills===false;
+    RECORDS=JSON.parse(r0); G.story.truth=g.truth; G.diff=g.diff; G.kills=g.kills; G.stats=g.stats; G.ng=g.ng; refreshTitleMenu();
+    try{ if(ls0===null) localStorage.removeItem(RECORDS_KEY); else localStorage.setItem(RECORDS_KEY,ls0); }catch(e){}
+    ok('獵魔人紀錄新紀錄旗標＋標題紀錄列', firstOk && secondOk, 'first='+JSON.stringify(f1)+' second='+JSON.stringify(f2)+' titleRecord='+recLine);
+  }
+
   // v0.52: NG+ 通關成就＋存檔槽 NG+ 標示
   { const ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
     const diff0=G.diff, q0=G.quest, ng0=G.ng;
@@ -7619,6 +7640,13 @@ function refreshTitleMenu(){
     const unlocked=typeof RECORDS!=='undefined' && RECORDS && ((RECORDS.clears||0)>0 || (RECORDS.ngPlus||0)>0);
     b.style.display=unlocked?'':'none';
     if(unlocked){ const next=(RECORDS.ngPlus||0)+1; b.textContent='新遊戲+ NG+'+next; b.title='保留裝備／道具／金幣；敵人生命 +'+(next*30)+'%、傷害 +'+(next*18)+'%、XP +'+(next*25)+'%'; }
+    const tr=document.getElementById('titleRecord');
+    if(tr){
+      if(RECORDS && (RECORDS.clears||0)>0){
+        const bt=RECORDS.bestTime ? (Math.floor(RECORDS.bestTime/60)+' 分 '+String(Math.floor(RECORDS.bestTime%60)).padStart(2,'0')+' 秒') : '—';
+        tr.textContent='獵魔人紀錄　通關 '+(RECORDS.clears||0)+' 次　·　最快通關 '+bt+'　·　新遊戲+ 已解鎖'; tr.style.display='';
+      } else tr.style.display='none';
+    }
   }catch(e){}
 }
 function startGame(fresh, ngPlus){
