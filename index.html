@@ -612,7 +612,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.24.0 · 174 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.25.0 · 177 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1242,7 +1242,7 @@ const G = {
   dialog:null, toastTimer:0, bossOn:false, helped:false,
   saveTimer:0, journal:false, prologue:false,
   clickFx:[], minimapT:0, music:0, useDirs:true, _bossMusic:false, transform:null, flash:0,
-  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}
+  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, fxIgnis:0, fxAard:0, fxQuen:0
 };
 
 const player = {
@@ -1533,6 +1533,7 @@ function resetGame(){
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
   G.transform=null;
   G.bestiary={};
+  G.fxIgnis=0; G.fxAard=0; G.fxQuen=0;
   G.toastTimer=0; G.shake=0; G.hitStop=0; G.saveTimer=0; G.rain=0.55; G.clickFx=[]; G.music=0;
   G.diff = DIFFICULTIES[SETTINGS.difficulty]?SETTINGS.difficulty:'normal';
   G.story={truth:null, seal:null, hunterMet:false, locketFound:false, shrineDone:false};
@@ -2156,6 +2157,7 @@ function castSign(name){
   if(name==='igni' && AudioFX.igni) AudioFX.igni();
   if(name==='aard' && AudioFX.aard) AudioFX.aard();
   if(name==='igni'){
+    G.fxIgnis=.42;
     G.shake=Math.max(G.shake,5);
     for(let i=0;i<46;i++){
       const a=player.facing+rand(-.5,.5), sp=rand(120,420);
@@ -2178,6 +2180,7 @@ function castSign(name){
     if(G.pond.stage===1 && G.pond.killed>=3 && !G.pond.nest && dist(player,pondNestPos)<150) ignitePondNest();
   }
   if(name==='aard'){
+    G.fxAard=.36;
     G.shake=Math.max(G.shake,7);
     for(let i=0;i<40;i++){
       const a=rand(0,TAU), sp=rand(100,380);
@@ -2196,6 +2199,7 @@ function castSign(name){
     for(const p of projectiles){ p.dead=true; }
   }
   if(name==='quen'){
+    G.fxQuen=.5;
     player.shield=9; AudioFX.quen();
     floatText(player.x,player.y-36,'盾印','#d8c27a');
     for(let i=0;i<28;i++){
@@ -2986,7 +2990,9 @@ const ACHIEVEMENTS=[
   {id:'kind_lie', steam:'ACH_KIND_LIE', name:'善意的謊言', desc:'隱瞞銅匣真相', icon:'🕯'},
   {id:'keeper', steam:'ACH_KEEPER', name:'新的守夜人', desc:'保留夜泣之心', icon:'🖤'},
   {id:'cure_werewolf', steam:'ACH_CURE_WEREWOLF', name:'解除詛咒', desc:'治好狼人', icon:'🌙'},
-  {id:'side_complete', steam:'ACH_SIDE_COMPLETE', name:'四處奔走', desc:'完成全部四個支線委託', icon:'🗺'}
+  {id:'side_complete', steam:'ACH_SIDE_COMPLETE', name:'四處奔走', desc:'完成全部四個支線委託', icon:'🗺'},
+  {id:'full_gear', steam:'ACH_FULL_GEAR', name:'全副武裝', desc:'同時裝備銀刃與狼紋護甲', icon:'🛡'},
+  {id:'scholar', steam:'ACH_SCHOLAR', name:'霧沼博物學家', desc:'遇過圖鑑全部 7 種魔物', icon:'📖'}
 ];
 const ACH_KEY_REAL='whitewolf_achievements';
 let ACH_KEY=ACH_KEY_REAL;
@@ -3026,6 +3032,8 @@ function checkAchievements(){
   if(G.quest>=9 && G.story.seal===false) unlockAchievement('keeper');
   if(G.were.outcome==='cured') unlockAchievement('cure_werewolf');
   if(G.side.stage===3 && G.pond.stage===3 && G.were.stage===4 && G.tower.stage===2) unlockAchievement('side_complete');
+  if(player.inv && player.inv.sword && player.inv.armor) unlockAchievement('full_gear');
+  if(typeof BESTIARY!=='undefined' && G.bestiary && BESTIARY.every(b=>G.bestiary[b.type])) unlockAchievement('scholar');
   return ACHIEVEMENTS.filter(a=>achUnlocked(a.id)).length;
 }
 function tickAchievements(dt){
@@ -3380,6 +3388,9 @@ function update(dt){
     }
   }
   if(G.flash>0) G.flash=Math.max(0, G.flash-dt*1.4);
+  if(G.fxIgnis>0) G.fxIgnis=Math.max(0,G.fxIgnis-dt);
+  if(G.fxAard>0) G.fxAard=Math.max(0,G.fxAard-dt);
+  if(G.fxQuen>0) G.fxQuen=Math.max(0,G.fxQuen-dt);
 
   // 玩家移動（鍵盤 / 滑鼠點擊）
   let mx=0,my=0;
@@ -4011,6 +4022,42 @@ function getTitleBg(){
   g.fillStyle=fg; g.fillRect(0,540,VW,180);
   _titleBg=c; return c;
 }
+
+function drawSignFx(){
+  const t=G.time;
+  if(G.fxIgnis>0){
+    const k=1-G.fxIgnis/.42; const sx=player.x-cam.x, sy=player.y-cam.y;
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    const spr=getGlow(22,'rgba(255,150,60,.9)');
+    for(let i=0;i<9;i++){
+      const a=player.facing+(i-4)*.13, rr=30+k*140+Math.sin(i*3+t*20)*10;
+      ctx.globalAlpha=Math.max(0,(1-k)*(.55+.25*Math.sin(t*30+i)));
+      const sz=8+k*22;
+      ctx.drawImage(spr, sx+Math.cos(a)*rr-sz, sy-14+Math.sin(a)*rr*.65-sz, sz*2, sz*2);
+    }
+    ctx.restore(); ctx.globalAlpha=1;
+  }
+  if(G.fxAard>0){
+    const k=1-G.fxAard/.36; const sx=player.x-cam.x, sy=player.y-cam.y;
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    const rr=24+k*165;
+    ctx.strokeStyle='rgba(150,225,220,'+(0.65*(1-k))+')'; ctx.lineWidth=3*(1-k)+1;
+    ctx.beginPath(); ctx.ellipse(sx,sy+4,rr,rr*.42,0,0,TAU); ctx.stroke();
+    ctx.strokeStyle='rgba(210,245,240,'+(0.35*(1-k))+')'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.ellipse(sx,sy+4,rr*.62,rr*.26,0,0,TAU); ctx.stroke();
+    ctx.restore();
+  }
+  if(G.fxQuen>0){
+    const k=1-G.fxQuen/.5; const sx=player.x-cam.x, sy=player.y-cam.y-6;
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=(1-k)*.8;
+    ctx.strokeStyle='rgba(232,201,116,.85)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(sx,sy,28+k*30,0,TAU); ctx.stroke();
+    ctx.drawImage(getGlow(54,'rgba(232,201,116,.5)'), sx-54, sy-54);
+    ctx.restore(); ctx.globalAlpha=1;
+  }
+}
+
 function drawTitleScene(){
   ctx.drawImage(getTitleBg(),0,0);
   if(reducedMotion()) return;
@@ -4150,6 +4197,9 @@ function draw(){
     ctx.globalCompositeOperation='source-over';
   }
   ctx.globalAlpha=1;
+
+  // 法印即時特效（v0.25）
+  if(!reducedMotion()) drawSignFx();
 
   // 命中衝擊環
   for(const rg of hitRings){
@@ -4629,11 +4679,18 @@ function drawChest(c,sx,sy){
 }
 function drawLoot(l,sx,sy){
   const bob=Math.sin(G.time*3+(l.bob||0))*3;
+  const t=G.time;
+  const rare=l.item==='silver_sword'||l.item==='wolf_armor'||l.item==='locket'||l.item==='heart';
   ctx.save(); ctx.translate(sx, sy+bob);
+  if(rare){
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    ctx.globalAlpha=.42+.16*Math.sin(t*2.2+(l.bob||0));
+    const beam=getGlow(48,(l.item==='locket'||l.item==='heart')?'rgba(140,200,255,.9)':'rgba(255,220,140,.9)');
+    ctx.drawImage(beam, -48, -170, 96, 190);
+    ctx.restore();
+  }
   ctx.globalCompositeOperation='lighter';
-  const g=ctx.createRadialGradient(0,-10,0,0,-10,32);
-  g.addColorStop(0,'rgba(232,201,116,.5)'); g.addColorStop(1,'rgba(232,201,116,0)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,-10,32,0,TAU); ctx.fill();
+  ctx.drawImage(getGlow(32,'rgba(232,201,116,.55)'), -32, -42);
   ctx.globalCompositeOperation='source-over';
   if(l.item==='silver_sword'){
     ctx.strokeStyle='#dfe6ea'; ctx.lineWidth=3;
@@ -4645,8 +4702,19 @@ function drawLoot(l,sx,sy){
     ctx.fillStyle='#6b5a3a';
     ctx.beginPath(); ctx.moveTo(0,-24); ctx.lineTo(12,-14); ctx.lineTo(9,7); ctx.lineTo(0,14); ctx.lineTo(-9,7); ctx.lineTo(-12,-14); ctx.closePath(); ctx.fill();
     ctx.strokeStyle='#c8a24a'; ctx.lineWidth=1.2; ctx.stroke();
+  } else if(l.item==='locket'||l.item==='heart'){
+    ctx.fillStyle='#c8a24a'; ctx.beginPath(); ctx.arc(0,-12,6,0,TAU); ctx.fill();
+    ctx.fillStyle='#f3d98a'; ctx.beginPath(); ctx.arc(-1.5,-13.5,2.2,0,TAU); ctx.fill();
   } else {
     ctx.fillStyle='#a8c8e0'; ctx.beginPath(); ctx.arc(0,-10,6,0,TAU); ctx.fill();
+  }
+  if(rare){
+    for(let i=0;i<4;i++){
+      const ph=((t*.55+i*.25+(l.bob||0)*.1)%1+1)%1;
+      ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=(1-ph)*.7;
+      ctx.fillStyle='rgba(255,236,180,.9)'; ctx.beginPath(); ctx.arc(Math.sin(i*2.1+t)*9, -10-ph*52, 1.6, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+    }
   }
   ctx.restore();
 }
@@ -5179,12 +5247,20 @@ function drawEnemyUI(e){
 }
 
 /* ---- 任務標記 ---- */
-function drawQuestMarker(){
+function questTarget(){
   let target=null;
-  if(G.quest===0||G.quest===3) target=npcs[0];
+  const npcBy=id=>npcs.find(n=>n.id===id)||null;
+  if(G.quest===0||G.quest===8) target=npcBy('elder');
   else if(G.quest===1) target={x:mill.x,y:mill.y};
-  else if(G.quest===2) target={x:nest.x,y:nest.y};
-  if(!target) return;
+  else if(G.quest===2||G.quest===3) target={x:nest.x,y:nest.y};
+  else if(G.quest===4) target=npcBy('fisher');
+  else if(G.quest===5) target=npcBy('hunter');
+  else if(G.quest===6) target={x:shrinePos.x,y:shrinePos.y};
+  else if(G.quest===7){ target=enemies.find(e=>e.type==='tombwisp'&&e.state!=='dead')||{x:shrinePos.x,y:shrinePos.y}; }
+  return target;
+}
+function drawQuestMarker(){
+  const target=questTarget(); if(!target) return;
   const sx=target.x-cam.x, sy=target.y-cam.y;
   const onScreen = sx>40&&sx<VW-40&&sy>40&&sy<VH-40;
   const t=G.time*2;
@@ -6385,6 +6461,31 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.25: 法印特效／任務指針／新成就
+  { const st0=player.stam, cd0={igni:signs.igni.cd,aard:signs.aard.cd,quen:signs.quen.cd};
+    player.stam=100; signs.igni.cd=0; signs.aard.cd=0; signs.quen.cd=0; G.mode='play';
+    castSign('igni'); const ig=G.fxIgnis>.4; castSign('aard'); const aa=G.fxAard>.3; castSign('quen'); const qq=G.fxQuen>.4;
+    signs.igni.cd=cd0.igni; signs.aard.cd=cd0.aard; signs.quen.cd=cd0.quen; player.stam=st0; G.fxIgnis=G.fxAard=G.fxQuen=0; player.shield=0;
+    ok('法印即時特效計時', ig && aa && qq, 'igni='+ig+' aard='+aa+' quen='+qq);
+  }
+  { const q0=G.quest, mode0=G.mode;
+    const ids=[]; for(const q of [0,1,2,3,4,5,6,7,8]){ G.quest=q; const t=questTarget(); ids.push(t?Math.round(t.x)+','+Math.round(t.y):'-'); }
+    const fisher=npcs.find(n=>n.id==='fisher'), hunter=npcs.find(n=>n.id==='hunter'), elder=npcs.find(n=>n.id==='elder');
+    const okTargets=ids[4]===Math.round(fisher.x)+','+Math.round(fisher.y) && ids[5]===Math.round(hunter.x)+','+Math.round(hunter.y) && ids[7]===ids[6] && ids[8]===Math.round(elder.x)+','+Math.round(elder.y);
+    G.quest=q0; G.mode=mode0;
+    ok('任務指針覆蓋全流程', okTargets, ids.join(' | '));
+  }
+  { const ach0=JSON.stringify(G.ach.unlocked||{}), ls0=(()=>{try{return localStorage.getItem(ACH_KEY);}catch(e){return null;}})();
+    const sw0=player.inv.sword, ar0=player.inv.armor, best0=Object.assign({},G.bestiary);
+    G.ach={unlocked:{}}; player.inv.sword=player.inv.sword||'silver_sword'; player.inv.armor=player.inv.armor||'wolf_armor';
+    for(const b of BESTIARY) G.bestiary[b.type]=true;
+    checkAchievements();
+    const got=achUnlocked('full_gear') && achUnlocked('scholar');
+    player.inv.sword=sw0; player.inv.armor=ar0; G.bestiary=best0; G.ach={unlocked:JSON.parse(ach0)};
+    try{ if(ls0===null) localStorage.removeItem(ACH_KEY); else localStorage.setItem(ACH_KEY, ls0); }catch(e){}
+    ok('全副武裝／博物學家成就', got, 'full_gear='+got+' scholar='+got);
+  }
+
   // v0.24: fit 響應式 UI 縮放
   { const v=parseFloat(getComputedStyle(stage).getPropertyValue('--uiScale'));
     ok('fit 設定 UI 縮放變量', isFinite(v) && v>=1 && v<=2.4, 'uiScale='+v);
@@ -6867,6 +6968,10 @@ if(q.get('show')==='settings') setTimeout(()=>{ try{ openSettings(); }catch(e){}
       const en=spawnEnemy(a[2],a[0],a[1]); en.aggro=true; enemies.push(en);
     });
     setInterval(()=>{ try{ if(G.mode==='play' && (!player.atk || player.atk.t>=player.atk.dur)){ player.facing=0; attack('fast'); } }catch(e){} }, 280);
+  }
+  if(q.get('pose')==='signs'){
+    player.facing=0;
+    [['igni',250],['aard',850],['quen',1450]].forEach(pair=>setTimeout(()=>{ try{ signs[pair[0]].cd=0; player.stam=100; player.facing=0; castSign(pair[0]); }catch(e){} }, pair[1]));
   }
   if(q.get('pose')==='lowhp'){ player.hp=20; updateHUD(); }
   if(q.get('pose')==='dirs'){ G.mode='dirs'; document.getElementById('title').classList.add('hidden'); document.getElementById('over').classList.add('hidden'); return; }
