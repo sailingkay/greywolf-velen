@@ -722,6 +722,7 @@
       <div class="tstart" id="titleStart">按 <b>ENTER</b> 開始</div>
       <div class="tmenu" id="titleMenu">
         <button class="tmbtn" data-tm="new">新遊戲</button>
+        <button class="tmbtn" data-tm="ngplus" id="tmNgPlus" style="display:none">新遊戲+</button>
         <button class="tmbtn" data-tm="ach">成就</button>
         <button class="tmbtn" data-tm="help">手冊</button>
         <button class="tmbtn" data-tm="settings">設定</button>
@@ -729,7 +730,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.50.0 · 201 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.51.0 · 204 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1352,7 +1353,7 @@ const G = {
   dialog:null, toastTimer:0, bossOn:false, helped:false,
   saveTimer:0, journal:false, prologue:false,
   clickFx:[], minimapT:0, music:0, useDirs:true, _bossMusic:false, transform:null, flash:0,
-  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, lore:{p1:false,p2:false,p3:false}, killsByType:{}, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
+  ach:{unlocked:{}}, achT:0, combo:0, comboT:0, bestiary:{}, lore:{p1:false,p2:false,p3:false}, killsByType:{}, ng:0, stats:{time:0,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:0}, fxIgnis:0, fxAard:0, fxQuen:0
 };
 
 const player = {
@@ -1616,11 +1617,12 @@ function spawnEnemy(type, x, y){
     werewolf:{hp:320, maxHp:320, speed:168, dmg:18, range:62, windup:.44, cd:1.0, xp:220, name:'狼人'},
     wispking:{hp:420, maxHp:420, speed:118, dmg:24, range:86, windup:.62, cd:1.2, xp:320, name:'夜泣王'}
   }[type];
-  const dc=diffCfg(), hp=Math.max(1,Math.round(base.hp*dc.enemyHp));
+  const ng=(typeof G!=='undefined' && G && G.ng)?G.ng:0;
+  const dc=diffCfg(), hp=Math.max(1,Math.round(base.hp*dc.enemyHp*(1+.30*ng)));
   const e = Object.assign({
     kind:'enemy', type, x, y, r: (type==='bogcrone'||type==='tombwisp')?22:14,
-    hp, maxHp:hp, speed:base.speed, dmg:base.dmg*dc.enemyDmg,
-    range:base.range, windup:base.windup, cdMax:base.cd, xp:base.xp, name:base.name,
+    hp, maxHp:hp, speed:base.speed, dmg:base.dmg*dc.enemyDmg*(1+.18*ng),
+    range:base.range, windup:base.windup, cdMax:base.cd, xp:Math.round(base.xp*(1+.25*ng)), name:base.name,
     state:'idle', t:0, cd:0, stun:0, burn:0, slow:0,
     facing:0, flash:0, deadT:0, hitDone:false, aggro:false,
     rangedCd: rand(1.5,3), summoned:false, seed:Math.random()*99,
@@ -1632,6 +1634,19 @@ function spawnEnemy(type, x, y){
   return e;
 }
 
+// v0.51：NG+ — 已生成嘅敵人（resetGame 內建）補乘輪迴係數；之後 spawnEnemy 會自己計
+function ngScaleEnemy(e, ng){
+  if(!e || !ng) return e;
+  const hpK=1+.30*ng, dmgK=1+.18*ng, xpK=1+.25*ng;
+  e.maxHp=Math.max(1,Math.round(e.maxHp*hpK));
+  e.hp=Math.min(e.maxHp,Math.max(1,Math.round(e.hp*hpK)));
+  e.dmg=e.dmg*dmgK; e.xp=Math.round((e.xp||0)*xpK);
+  return e;
+}
+function rescaleEnemiesForNg(ng){
+  if(!ng) return;
+  try{ for(const e of enemies) ngScaleEnemy(e, ng); }catch(e){}
+}
 function resetGame(){
   player.x=1280; player.y=1580; player.maxHp=120; player.hp=120; player.stam=player.maxStam;
   player.atk=null; player.atkCd=0; player.dodge=0; player.dodgeCd=0;
@@ -1644,6 +1659,7 @@ function resetGame(){
   G.gold=0; G.xp=0; G.level=1; G.kills=0; G.quest=0; G.dialog=null; G.bossOn=false; G.helped=false;
   G.transform=null;
   G._zone=null;
+  G.ng=0;
   G.bestiary={};
   G.lore={p1:false,p2:false,p3:false};
   G.killsByType={};
@@ -3025,7 +3041,7 @@ function saveGame(slot){
       claws:props.filter(p=>p.kind==='claw').map(p=>!!p.taken),
       dead:enemies.filter(e=>e.state==='dead').map(e=>e.uid),
       loot:loot.map(l=>({x:Math.round(l.x), y:Math.round(l.y), item:l.item})),
-      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}, lore:G.lore||null, killsByType:G.killsByType||{}};
+      chestOpened, tombwispSpawned, shrineActive, diff:G.diff||'normal', bestiary:G.bestiary||{}, stats:G.stats||{}, lore:G.lore||null, killsByType:G.killsByType||{}, ng:G.ng||0};
     const s=slot||CUR_SLOT;
     unmarkCloudDeleted(s);
     storageSet(JSON.stringify(data), s);
@@ -3046,6 +3062,8 @@ function loadGame(slot){
   let d; try{ d=JSON.parse(raw); }catch(e){ return false; }
   resetGame();
   if(d.diff) setDifficulty(d.diff,{silent:true});
+  if(d.ng) G.ng=Math.max(0,d.ng|0);
+  if(typeof rescaleEnemiesForNg==='function') rescaleEnemiesForNg(G.ng);
   G.level=d.level||1; G.xp=d.xp||0; G.gold=d.gold||0; G.quest=d.quest||0; G.kills=d.kills||0;
   if(d.story) G.story=Object.assign({truth:null,seal:null,hunterMet:false,locketFound:false,shrineDone:false}, d.story);
   if(d.side) G.side=Object.assign({stage:0,cr:0,bogcrone:false}, d.side);
@@ -3414,7 +3432,7 @@ function toggleJournal(){
 }
 /* ---- v0.50：獵魔人紀錄（跨局全域，localStorage） ---- */
 const RECORDS_KEY='whitewolf_records';
-const DEFAULT_RECORDS={clears:0,keeper:0,seal:0,truth:0,hardClears:0,bestTime:0,bestCombo:0,bestKills:0};
+const DEFAULT_RECORDS={clears:0,keeper:0,seal:0,truth:0,hardClears:0,bestTime:0,bestCombo:0,bestKills:0,ngPlus:0,carry:null};
 let RECORDS=Object.assign({},DEFAULT_RECORDS);
 function loadRecords(){ try{ const raw=localStorage.getItem(RECORDS_KEY); if(raw){ const d=JSON.parse(raw); if(d && typeof d==='object') RECORDS=Object.assign({},DEFAULT_RECORDS,d); } }catch(e){} }
 function saveRecords(){ try{ localStorage.setItem(RECORDS_KEY, JSON.stringify(RECORDS)); }catch(e){} }
@@ -3428,7 +3446,10 @@ function updateRecords(kind){
     if(st.time>0 && (!RECORDS.bestTime || st.time<RECORDS.bestTime)) RECORDS.bestTime=Math.round(st.time);
     RECORDS.bestCombo=Math.max(RECORDS.bestCombo||0, st.bestCombo||0);
     RECORDS.bestKills=Math.max(RECORDS.bestKills||0, G.kills||0);
+    RECORDS.ngPlus=Math.max(RECORDS.ngPlus||0, G.ng||0);
+    try{ RECORDS.carry={gear:Object.assign({weapon:0,armor:0}, player.gear||{}), gold:G.gold||0, inv:JSON.parse(JSON.stringify(player.inv||{})), mats:Object.assign({ore:0,hide:0,dust:0}, player.mats||{})}; }catch(e){}
     saveRecords();
+    if(typeof refreshTitleMenu==='function') refreshTitleMenu();
   }catch(e){}
 }
 function renderJournal(){
@@ -3490,6 +3511,7 @@ function renderJournal(){
       +row('守夜人／封印', (RECORDS.keeper||0)+' ／ '+(RECORDS.seal||0))
       +row('真相結局', RECORDS.truth||0)
       +row('困難通關', RECORDS.hardClears||0)
+      +row('最高輪迴', 'NG+'+(RECORDS.ngPlus||0))
       +row('最快通關', bt)
       +row('單局最高連擊', RECORDS.bestCombo||0)
       +row('單局最高擊殺', RECORDS.bestKills||0)
@@ -3533,7 +3555,7 @@ function showEnding(kind){
   const seal = G.story.seal===true ? '封印' : '保留';
   document.getElementById('overStats').innerHTML=
     e.b + '<br><br>擊殺　<b>'+G.kills+'</b>　·　等級　<b>LV '+G.level+'</b>　·　報酬　<b>'+G.gold+' 克朗</b><br>'+
-    '選擇　<b>'+choice+'</b>　·　夜泣之心　<b>'+seal+'</b>';
+    '選擇　<b>'+choice+'</b>　·　夜泣之心　<b>'+seal+'</b>'+(G.ng>0?'　·　輪迴　<b>NG+'+G.ng+'</b>':'');
   if(G.stats){
     const st=G.stats; const mm=Math.floor((st.time||0)/60), ss=Math.floor((st.time||0)%60);
     document.getElementById('overStats').innerHTML += '<br><span style="color:#9f957e;font-size:12px">歷程　'+mm+' 分 '+String(ss).padStart(2,'0')+' 秒　·　輸出 '+Math.round(st.damageDealt||0)+'　·　承受 '+Math.round(st.damageTaken||0)+'　·　藥水 '+(st.potions||0)+'　·　死亡 '+(st.deaths||0)+'　·　最高連擊 '+(st.bestCombo||0)+'</span>';
@@ -5671,7 +5693,7 @@ function updateHUD(){
   _hudStyle('stFill','width',(player.stam/player.maxStam*100)+'%');
   _hudText(document.getElementById('hpTxt'),'hpTxt',Math.ceil(player.hp)+' / '+player.maxHp);
   const _need=90+(G.level-1)*120; const _xp=Math.max(0,Math.min(_need,G.xp||0));
-  _hudText(document.getElementById('lvl'),'lvl','LV '+G.level+'　XP '+Math.floor(_xp)+'/'+_need);
+  _hudText(document.getElementById('lvl'),'lvl',(G.ng>0?'NG+'+G.ng+'　':'')+'LV '+G.level+'　XP '+Math.floor(_xp)+'/'+_need);
   _hudStyle('xpFill','width',Math.max(0,Math.min(100,_xp/_need*100))+'%');
   const se=_hudSignEls();
   for(const k in se){
@@ -6403,8 +6425,7 @@ function runSelfTest(){
   { try{ localStorage.setItem(SAVE_KEY_LEGACY, JSON.stringify({v:3, level:7, gold:77, ts:Date.now()}));
           localStorage.removeItem(slotKey(1)); }catch(e){} }
   migrateLegacySave();
-loadAchievements();
-if(typeof loadRecords==='function') loadRecords();
+  loadAchievements();
   ok('舊檔遷移', hasSave(1), 'level='+(slotMeta(1)||{}).level);
 
   // v0.10: 設定
@@ -6862,6 +6883,38 @@ if(typeof loadRecords==='function') loadRecords();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.51: NG+ 紀錄 carry／ngPlus
+  { const r0=JSON.stringify(RECORDS), ls0=(()=>{try{return localStorage.getItem(RECORDS_KEY);}catch(e){return null;}})();
+    const g={truth:G.story.truth,diff:G.diff,kills:G.kills,stats:G.stats,ng:G.ng,gold:G.gold,gear:Object.assign({},player.gear),inv:JSON.parse(JSON.stringify(player.inv)),mats:Object.assign({},player.mats)};
+    RECORDS=Object.assign({},DEFAULT_RECORDS); G.story.truth=true; G.diff='normal'; G.kills=5; G.stats={time:100,damageDealt:0,damageTaken:0,potions:0,deaths:0,bestCombo:3}; G.ng=2; G.gold=555; player.gear={weapon:2,armor:1}; player.inv={sword:'silver_sword',armor:null,trophies:{a:1},fishOil:2}; player.mats={ore:3,hide:2,dust:1};
+    updateRecords('truth_seal'); const r=Object.assign({},RECORDS);
+    const carryOk=!!r.carry && r.carry.gold===555 && r.carry.gear.weapon===2 && r.carry.inv.sword==='silver_sword' && r.carry.mats.ore===3 && r.ngPlus===2 && r.truth===1 && r.seal===1 && r.keeper===0;
+    RECORDS=JSON.parse(r0); G.story.truth=g.truth; G.diff=g.diff; G.kills=g.kills; G.stats=g.stats; G.ng=g.ng; G.gold=g.gold; player.gear=g.gear; player.inv=g.inv; player.mats=g.mats;
+    try{ applyGear(); }catch(e){}
+    try{ if(ls0===null) localStorage.removeItem(RECORDS_KEY); else localStorage.setItem(RECORDS_KEY,ls0); }catch(e){}
+    ok('NG+ 紀錄（ngPlus／carry）', carryOk, 'ngPlus='+r.ngPlus+' carryGold='+(r.carry&&r.carry.gold));
+  }
+  // v0.51: NG+ 敵人縮放（new＋rescale）
+  { const ng0=G.ng; G.ng=0; const a=spawnEnemy('gnawer',0,0); G.ng=2; const b=spawnEnemy('gnawer',0,0);
+    const okS=b.maxHp===Math.round(a.maxHp*(1+.30*2)) && Math.abs(b.dmg-a.dmg*(1+.18*2))<1e-6 && b.xp===Math.round(a.xp*(1+.25*2));
+    G.ng=1; const e=spawnEnemy('gnawer',0,0); const o={maxHp:e.maxHp,hp:e.hp,dmg:e.dmg,xp:e.xp}; ngScaleEnemy(e,1);
+    const rescaled=e.maxHp===Math.round(o.maxHp*1.3) && e.xp===Math.round(o.xp*1.25);
+    G.ng=ng0;
+    ok('NG+ 敵人縮放（new／rescale）', okS && rescaled, 'ng2hp='+b.maxHp+' dmg='+b.dmg.toFixed(2)+' xp='+b.xp+' rescale='+rescaled);
+  }
+  // v0.51: NG+ 開局 carry
+  { const snap={ng:G.ng,gold:G.gold,gear:Object.assign({},player.gear),inv:JSON.parse(JSON.stringify(player.inv)),mats:Object.assign({},player.mats),hp:player.hp,maxHp:player.maxHp,en:enemies.map(e=>({e,maxHp:e.maxHp,hp:e.hp,dmg:e.dmg,xp:e.xp}))};
+    G.ng=0; G.gold=0; player.gear={weapon:0,armor:0}; player.inv={sword:null,armor:null,trophies:{},fishOil:0}; player.mats={ore:0,hide:0,dust:0};
+    const e0=enemies[0], hpBefore=e0.maxHp;
+    applyNgCarry(1,{gear:{weapon:2,armor:1},gold:555,inv:{sword:'silver_sword',armor:null,trophies:{},fishOil:2},mats:{ore:3,hide:2,dust:1}});
+    const okC=G.ng===1 && G.gold===555 && player.gear.weapon===2 && player.inv.sword==='silver_sword' && e0.maxHp===Math.round(hpBefore*1.3) && player.hp===player.maxHp;
+    for(const x of snap.en){ x.e.maxHp=x.maxHp; x.e.hp=x.hp; x.e.dmg=x.dmg; x.e.xp=x.xp; }
+    G.ng=snap.ng; G.gold=snap.gold; player.gear=snap.gear; player.inv=snap.inv; player.mats=snap.mats;
+    try{ applyGear(); }catch(e){}
+    player.maxHp=snap.maxHp; player.hp=snap.hp;
+    ok('NG+ 開局 carry（金幣／裝備／道具／敵人）', okC, 'gold='+G.gold+' gear='+player.gear.weapon+' enemyHp='+e0.maxHp+'/'+hpBefore);
+  }
+
   // v0.50: 獵魔人紀錄（跨局通關統計／最佳保留）
   { const r0=JSON.stringify(RECORDS), ls0=(()=>{try{return localStorage.getItem(RECORDS_KEY);}catch(e){return null;}})();
     const g={truth:G.story.truth,diff:G.diff,kills:G.kills,stats:G.stats};
@@ -6892,7 +6945,7 @@ if(typeof loadRecords==='function') loadRecords();
     achBtn.click(); const achOn=document.getElementById('achPanel').classList.contains('on'); closeAchievements();
     const helpBtn=tm.find(b=>b.dataset.tm==='help'); helpBtn.click(); const helpOn=(typeof HELP_OPEN!=='undefined' && HELP_OPEN===true); closeHelp();
     G.mode=m0;
-    ok('標題選單（成就／手冊／pointerdown 唔觸發開始）', tm.length===4 && pdBlocked && achOn && helpOn && HELP_OPEN===false && !document.getElementById('achPanel').classList.contains('on'), 'n='+tm.length+' pdBlocked='+pdBlocked+' ach='+achOn+' help='+helpOn);
+    ok('標題選單（成就／手冊／pointerdown 唔觸發開始）', tm.length===5 && pdBlocked && achOn && helpOn && HELP_OPEN===false && !document.getElementById('achPanel').classList.contains('on'), 'n='+tm.length+' pdBlocked='+pdBlocked+' ach='+achOn+' help='+helpOn);
   }
   { const st0=G.stats; G.stats={time:125,damageDealt:777,damageTaken:123,potions:2,deaths:1,bestCombo:9}; renderJournal();
     const body=document.getElementById('jBody').textContent||'';
@@ -7506,7 +7559,36 @@ function padPollMock(gp){
   pollGamepad();
   navigator.getGamepads=()=>[gp];
 }
-function startGame(fresh){
+/* ---- v0.51：NG+ 新遊戲+（保留裝備／道具／金幣，敵人同報酬按輪迴放大） ---- */
+function applyNgCarry(ngNext, carry){
+  G.ng=Math.max(1, ngNext|0);
+  if(typeof rescaleEnemiesForNg==='function') rescaleEnemiesForNg(G.ng);
+  if(carry){
+    if(carry.gear) player.gear=Object.assign({weapon:0,armor:0}, carry.gear);
+    if(carry.inv) player.inv=Object.assign({sword:null,armor:null,trophies:{},fishOil:0}, JSON.parse(JSON.stringify(carry.inv)));
+    if(carry.mats) player.mats=Object.assign({ore:0,hide:0,dust:0}, carry.mats);
+    if(typeof carry.gold==='number') G.gold=Math.max(0,Math.round(carry.gold));
+    try{ applyGear(); }catch(e){}
+    player.hp=player.maxHp;
+  }
+  return G.ng;
+}
+function startNgPlus(){
+  let carry=null;
+  try{ if(typeof RECORDS!=='undefined' && RECORDS && RECORDS.carry) carry=JSON.parse(JSON.stringify(RECORDS.carry)); }catch(e){}
+  const ngNext=((typeof RECORDS!=='undefined' && RECORDS && RECORDS.ngPlus)||0)+1;
+  clearSave();
+  startGame(true, {ng:ngNext, carry});
+}
+function refreshTitleMenu(){
+  try{
+    const b=document.getElementById('tmNgPlus'); if(!b) return;
+    const unlocked=typeof RECORDS!=='undefined' && RECORDS && ((RECORDS.clears||0)>0 || (RECORDS.ngPlus||0)>0);
+    b.style.display=unlocked?'':'none';
+    if(unlocked){ const next=(RECORDS.ngPlus||0)+1; b.textContent='新遊戲+ NG+'+next; b.title='保留裝備／道具／金幣；敵人生命 +'+(next*30)+'%、傷害 +'+(next*18)+'%、XP +'+(next*25)+'%'; }
+  }catch(e){}
+}
+function startGame(fresh, ngPlus){
   let loaded=false;
   if(!fresh && hasSave()) loaded=loadGame();
   if(!loaded) resetGame();
@@ -7521,6 +7603,7 @@ function startGame(fresh){
    if(pos==='graveyard'){ player.x=2700; player.y=1870; }
    if(pos==='notes'){ player.x=1060; player.y=1270; }
   }
+  if(!loaded && ngPlus){ applyNgCarry(ngPlus.ng, ngPlus.carry); }
   if(q.get('dialog')==='elder'){ setTimeout(elderDialog, 350); }
   if(q.get('dialog')==='widow'){ setTimeout(widowDialog, 350); }
   if(q.get('dialog')==='pondlady'){ setTimeout(pondLadyDialog, 350); }
@@ -7660,6 +7743,7 @@ try{
     // click 同時覆蓋：滑鼠、觸控、以及鍵盤 Tab→Enter／Space（native button click）
     b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); const a=b.getAttribute('data-tm');
       if(a==='new'){ try{ clearSave(); }catch(er){} startGame(true); }
+      else if(a==='ngplus'){ if(typeof startNgPlus==='function') startNgPlus(); }
       else if(a==='ach'){ if(typeof openAchievements==='function') openAchievements(); }
       else if(a==='help'){ if(typeof openHelp==='function') openHelp(); }
       else if(a==='settings'){ if(G.mode==='title' && typeof openSettings==='function') openSettings(); }
@@ -7708,6 +7792,8 @@ applySettings();
 setDifficulty(SETTINGS.difficulty||'normal',{silent:true,persist:false});
 { const dq=new URLSearchParams(location.search).get('diff'); if(dq) setDifficulty(dq,{silent:true,persist:false}); }
 applySettings();
+if(typeof loadRecords==='function') loadRecords();
+if(typeof refreshTitleMenu==='function') refreshTitleMenu();
 loadBindings();
 // v0.43：PWA — 只喺 https 註冊（Pages 網站有 sw.js／manifest；file:// 或 fan 版唔會註冊）
 try{
