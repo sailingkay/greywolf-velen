@@ -353,6 +353,8 @@
   body.high-contrast .bar span{color:#fff}
   body.high-contrast .tver{color:#d8cfb8}
   body.high-contrast .pname{color:#fff}
+  body.photo #hud{opacity:0 !important}
+  body.photo #title{opacity:0 !important}
   /* modal 面板唔用 HUD 半透明底（#hud .panel 特權蓋過 id rule，之前世界會透出影響可讀性） */
   #hud #invPanel,#hud #journalPanel,#hud #smithPanel,#hud #travelPanel,#hud #savePanel,#hud #settingsPanel,#hud #controlsPanel,#hud #rumblePanel,#hud #achPanel,#hud #helpPanel{
     background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985))}
@@ -597,7 +599,7 @@
           <b data-hint-key="dodge">Space</b>／<b>雙擊</b> 翻滾（短暫無敵）<br>
           <b data-hint-key="igni">1</b> 炎印　<b data-hint-key="aard">2</b> 震印　<b data-hint-key="quen">3</b> 盾印<br>
           <b data-hint-key="interact">E</b> 互動　<b data-hint-key="potion">R</b> 藥水　<b data-hint-key="inventory">I</b> 行囊　<b data-hint-key="journal">J</b> 日誌<br>
-          <b>O</b> 存檔／設定　<b data-hint-key="mute">M</b> 靜音　<b>H</b> 本手冊<br>
+          <b>O</b> 存檔／設定　<b data-hint-key="mute">M</b> 靜音　<b>H</b> 本手冊　<b>P</b> 相片模式（隱藏 HUD）<br>
           觸控：左下搖桿移動，右下按鈕攻擊／法印／翻滾／互動。
         </div>
         <div><h4>法印</h4>
@@ -669,7 +671,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.27.0 · 180 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.28.0 · 181 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1791,6 +1793,7 @@ addEventListener('keydown', e=>{
     if(typeof dialogKeyNav==='function' && dialogKeyNav(e.code)) return;
   }
   if(e.code==='KeyH' && typeof toggleHelp==='function' && (G.mode==='play' || G.mode==='title' || (typeof HELP_OPEN!=='undefined' && HELP_OPEN))){ toggleHelp(); return; }
+  if(e.code==='KeyP' && typeof togglePhoto==='function' && (G.mode==='play' || G.mode==='title')){ togglePhoto(); return; }
   if(e.code==='Enter'){ uiConfirm(); return; }
   if(e.code==='Escape'){ uiBack(); return; }
   if(G.mode==='title' && e.code==='KeyN'){ clearSave(); startGame(true); return; }
@@ -5621,6 +5624,8 @@ const Pad={connected:false,id:'',index:-1,mx:0,my:0,mag:0,buttons:[],gp:null};
 const PAD_DEAD=0.28;
 let RUMBLE_OPEN=false;
 let HELP_OPEN=false;
+let PHOTO_ON=false;
+function togglePhoto(){ PHOTO_ON=!PHOTO_ON; try{ document.body.classList.toggle('photo', PHOTO_ON); }catch(e){} if(typeof toast==='function') toast(PHOTO_ON?'相片模式':'相片模式已關閉','按 P 再切換'); return PHOTO_ON; }
 const SteamInput={available:false};
 const PAD_NAMES=['A','B','X','Y','LB','RB','LT','RT','Back','Start','L3','R3','↑','↓','←','→'];
 
@@ -6633,6 +6638,11 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.28: 相片模式
+  { const on=togglePhoto(); const c1=document.body.classList.contains('photo'); const off=togglePhoto(); const c2=document.body.classList.contains('photo');
+    ok('相片模式切換', on===true && c1 && off===false && !c2, 'on='+c1+' off='+(!c2));
+  }
+
   // v0.27: 存檔碼匯出／匯入
   { const raw='{"v":3,"ts":1700000000000,"level":5,"gold":123,"name":"霧沼"}';
     const code=encodeSaveCode(raw); const dec=decodeSaveCode(code);
@@ -7106,6 +7116,7 @@ function startGame(fresh){
     if(pos==='pond'){ player.x=1120; player.y=2350; }
     if(pos==='tower'){ player.x=4620; player.y=980; }
     if(pos==='camp'){ player.x=4780; player.y=3000; }
+   if(pos==='graveyard'){ player.x=2700; player.y=1870; }
   }
   if(q.get('dialog')==='elder'){ setTimeout(elderDialog, 350); }
   if(q.get('dialog')==='widow'){ setTimeout(widowDialog, 350); }
@@ -7134,6 +7145,7 @@ function startGame(fresh){
   if(q.get('side')==='1'){ acceptSide(); }
   if(q.get('dirs')==='0') G.useDirs=false;
   if(q.get('rumble')){ setTimeout(()=>{ try{ importRumbleCode(q.get('rumble')); }catch(e){} }, 350); }
+  if(q.get('photo')==='1') setTimeout(()=>{ try{ if(typeof PHOTO_ON!=='undefined' && !PHOTO_ON) togglePhoto(); if(typeof toast==='function'){ const tt=document.getElementById('toast'); if(tt) tt.classList.remove('on'); } }catch(e){} }, 450);
   if(q.get('show')==='help') setTimeout(()=>{ try{ openHelp(); }catch(e){} }, 220);
   if(q.get('show')==='ach') setTimeout(()=>{ try{ openAchievements(); }catch(e){} }, 250);
   if(q.get('pad')){
