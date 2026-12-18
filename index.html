@@ -246,6 +246,8 @@
   .sbtn{font:inherit;font-size:11px;padding:5px 10px;background:rgba(200,162,74,.12);
     border:1px solid rgba(200,162,74,.4);color:#e8dcc0;cursor:pointer}
   .sbtn:hover{background:rgba(200,162,74,.25)}
+  .saveShare{display:flex;gap:6px;align-items:center;margin:12px 2px 4px}
+  .saveShare .rpat{flex:1;min-width:0}
   .sbtn:disabled{opacity:.32;cursor:default}
   .setRow{display:flex;align-items:center;justify-content:space-between;padding:9px 2px;
     border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;color:#d8d0bd}
@@ -522,6 +524,12 @@
     <div id="savePanel" class="panel">
       <h3>存檔 · 三個位置</h3>
       <div id="saveList"></div>
+      <div class="saveShare">
+        <input id="saveCode" class="rpat" placeholder="WW1-… 存檔碼（匯出／貼上後按匯入）" autocomplete="off" spellcheck="false">
+        <button id="saveExport" class="sbtn">匯出</button>
+        <button id="saveImport" class="sbtn">匯入</button>
+      </div>
+      <div class="invHint" style="margin-top:4px">存檔碼包含目前槽進度；只喺信任嘅裝置匯入。</div>
       <div class="invHint">O 開關 · ESC 關閉 · 自動存檔寫入當前位置 · <a href="#" id="openSettings" style="color:#e8c974">設定</a></div>
     </div>
     <div id="settingsPanel" class="panel">
@@ -661,7 +669,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.26.0 · 178 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.27.0 · 180 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -3186,6 +3194,62 @@ function doLoad(n){
   }
 }
 function doDel(n){ clearSave(n); renderSavePanel(); toast('已刪除存檔 '+n); }
+
+/* ---- v0.27：存檔碼匯出／匯入（WW1- base64url JSON） ---- */
+function encodeSaveCode(raw){
+  try{
+    if(!raw) return '';
+    const b64=btoa(unescape(encodeURIComponent(String(raw)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    return 'WW1-'+b64;
+  }catch(e){ return ''; }
+}
+function decodeSaveCode(code){
+  try{
+    code=String(code||'').trim();
+    if(code.indexOf('WW1-')!==0 || code.length>20000) return null;
+    const b64=code.slice(4).replace(/-/g,'+').replace(/_/g,'/');
+    const pad=b64.length%4 ? '='.repeat(4-(b64.length%4)) : '';
+    const raw=decodeURIComponent(escape(atob(b64+pad)));
+    if(raw.length>12000) return null;
+    const d=JSON.parse(raw);
+    if(!d || typeof d!=='object' || Array.isArray(d) || typeof d.v!=='number' || typeof d.ts!=='number' || typeof d.level!=='number') return null;
+    return raw;
+  }catch(e){ return null; }
+}
+function exportSaveCode(){
+  const slot=CUR_SLOT;
+  const raw=storageGet(slot) || cloudRead(slot);
+  const el=document.getElementById('saveCode');
+  if(!raw){ if(el) el.value=''; if(typeof toast==='function') toast('此槽未有存檔','先存入或開始遊戲'); return ''; }
+  const code=encodeSaveCode(raw);
+  if(el){ el.value=code; try{ el.focus(); el.select(); }catch(e){} }
+  try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(()=>{}); }catch(e){}
+  if(typeof toast==='function') toast('已匯出存檔碼（槽 '+slot+'）','已放入欄位／剪貼簿，妥善保管');
+  return code;
+}
+function importSaveCode(code){
+  const el=document.getElementById('saveCode');
+  if(code==null && el) code=el.value;
+  const raw=decodeSaveCode(code);
+  if(!raw){ if(typeof toast==='function') toast('存檔碼無效','請貼上完整 WW1- 字串'); return false; }
+  const slot=CUR_SLOT;
+  try{
+    storageSet(raw, slot);
+    try{ if(typeof unmarkCloudDeleted==='function') unmarkCloudDeleted(slot); }catch(e){}
+    if(typeof cloudWrite==='function') cloudWrite(raw, slot);
+    const on=document.getElementById('savePanel'); if(on) on.classList.remove('on');
+    const ok=loadGame(slot);
+    if(!ok){ if(typeof toast==='function') toast('匯入失敗','存檔內容無法讀取'); return false; }
+    G.mode='play'; G._prevMode=null;
+    const title=document.getElementById('title'); if(title) title.classList.add('hidden');
+    const over=document.getElementById('over'); if(over) over.classList.add('hidden');
+    const epi=document.getElementById('epilogue'); if(epi) epi.classList.add('hidden');
+    cam.x=clamp(player.x-VW/2,0,W-VW); cam.y=clamp(player.y-VH/2,0,H-VH);
+    if(typeof toast==='function') toast('存檔碼已匯入','已載入到存檔槽 '+slot);
+    return true;
+  }catch(e){ return false; }
+}
+
 
 function openSettings(){
   const m = document.getElementById('setMusic'), d = document.getElementById('setDirs'), a = document.getElementById('setAuto'), r = document.getElementById('setRumble');
@@ -6011,6 +6075,8 @@ function initSettingsUI(){
   wire('setA11yCue','change',()=>{ SETTINGS.a11yVisualCue=document.getElementById('setA11yCue').checked; saveSettings(); });
   wire('btnHelp','click',()=>{ if(typeof closeSettings==='function') closeSettings(); openHelp(); });
   wire('helpClose','click',closeHelp);
+  wire('saveExport','click',()=>{ exportSaveCode(); });
+  wire('saveImport','click',()=>{ importSaveCode(); });
   wire('setReduceMotion','change',()=>{ SETTINGS.reduceMotion=document.getElementById('setReduceMotion').checked; applySettings(); saveSettings(); });
   wire('setHighContrast','change',()=>{ SETTINGS.highContrast=document.getElementById('setHighContrast').checked; applySettings(); saveSettings(); });
   const rb=document.getElementById('btnRumble'); if(rb) rb.addEventListener('click',openRumblePanel);
@@ -6566,6 +6632,20 @@ loadAchievements();
   tickCombo(1.0); const stillTwo=G.combo===2; tickCombo(1.3);
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
+
+  // v0.27: 存檔碼匯出／匯入
+  { const raw='{"v":3,"ts":1700000000000,"level":5,"gold":123,"name":"霧沼"}';
+    const code=encodeSaveCode(raw); const dec=decodeSaveCode(code);
+    const bad=decodeSaveCode('WW1-@@@')===null && decodeSaveCode('hello')===null && decodeSaveCode('WW1-'+encodeSaveCode('notjson').slice(4))===null;
+    ok('存檔碼編碼／解碼', code.indexOf('WW1-')===0 && dec===raw && bad, 'len='+code.length);
+  }
+  { const prev=CUR_SLOT, g0=G.gold, save3=storageGet(3); let imp=false, badImp=false, roundtrip=false;
+    try{ setSlot(3); G.mode='play'; G.gold=4321; saveGame(3); const code=exportSaveCode(); clearSave(3); G.gold=0;
+      badImp=importSaveCode('WW1-garbage')===false; imp=importSaveCode(code); roundtrip=imp && G.gold===4321 && CUR_SLOT===3;
+    }catch(e){}
+    clearSave(3); if(save3!=null) storageSet(save3,3); else clearSave(3); setSlot(prev); G.gold=g0; G.mode='play';
+    ok('存檔碼匯入還原進度', roundtrip && badImp, 'imp='+roundtrip+' badRejected='+badImp);
+  }
 
   // v0.26: 操作說明手冊
   { const m0=G.mode; G.mode='play'; openHelp();
