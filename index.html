@@ -333,6 +333,16 @@
   .tbtn.sign{color:#ffd8a8}
   .tbtn.big{width:88px;height:88px;margin:-8px}
 
+  #helpPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;max-height:86vh;overflow-y:auto;z-index:12;
+    padding:22px 28px 16px;display:none;background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985));
+    border:1px solid rgba(200,162,74,.55);box-shadow:0 30px 90px rgba(0,0,0,.85)}
+  body.high-contrast #helpPanel{background:linear-gradient(180deg,rgba(5,8,11,.992),rgba(3,5,8,.994))}
+  #helpPanel.on{display:block}
+  #helpPanel h3{font-family:Georgia,serif;font-size:15px;letter-spacing:3px;color:#e8c974;margin:0 0 12px;font-weight:400}
+  .helpGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;font-size:12px;line-height:1.8;color:#c9c2b0}
+  .helpGrid h4{margin:0 0 4px;color:#e8c974;font-size:11px;letter-spacing:2px;font-weight:600;font-family:"Microsoft JhengHei",sans-serif}
+  .helpGrid b{color:#efe6cd;font-weight:600}
+  @media (max-width:900px){ .helpGrid{grid-template-columns:1fr} }
   /* ---------- v0.20: accessibility ---------- */
   :where(button,a,input,select,summary,[tabindex]):focus-visible{outline:2px solid #ecd08a;outline-offset:2px}
   #vitals.lowhp #hpFill{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.38) 0 5px,transparent 5px 10px),linear-gradient(180deg,#c8323a,#7a1418)}
@@ -342,9 +352,9 @@
   body.high-contrast .tver{color:#d8cfb8}
   body.high-contrast .pname{color:#fff}
   /* modal 面板唔用 HUD 半透明底（#hud .panel 特權蓋過 id rule，之前世界會透出影響可讀性） */
-  #hud #invPanel,#hud #journalPanel,#hud #smithPanel,#hud #travelPanel,#hud #savePanel,#hud #settingsPanel,#hud #controlsPanel,#hud #rumblePanel,#hud #achPanel{
+  #hud #invPanel,#hud #journalPanel,#hud #smithPanel,#hud #travelPanel,#hud #savePanel,#hud #settingsPanel,#hud #controlsPanel,#hud #rumblePanel,#hud #achPanel,#hud #helpPanel{
     background:linear-gradient(180deg,rgba(12,16,21,.975),rgba(6,8,11,.985))}
-  body.high-contrast #hud #invPanel,body.high-contrast #hud #journalPanel,body.high-contrast #hud #smithPanel,body.high-contrast #hud #travelPanel,body.high-contrast #hud #savePanel,body.high-contrast #hud #settingsPanel,body.high-contrast #hud #controlsPanel,body.high-contrast #hud #rumblePanel,body.high-contrast #hud #achPanel{
+  body.high-contrast #hud #invPanel,body.high-contrast #hud #journalPanel,body.high-contrast #hud #smithPanel,body.high-contrast #hud #travelPanel,body.high-contrast #hud #savePanel,body.high-contrast #hud #settingsPanel,body.high-contrast #hud #controlsPanel,body.high-contrast #hud #rumblePanel,body.high-contrast #hud #achPanel,body.high-contrast #hud #helpPanel{
     background:linear-gradient(180deg,rgba(5,8,11,.992),rgba(3,5,8,.994))}
   body.reduce-motion *{animation-duration:.001s!important;animation-iteration-count:1!important;transition:none!important}
   body.high-contrast #hint{color:rgba(246,238,216,.88)}
@@ -527,6 +537,7 @@
       <div class="setRow"><span>手掣圖示主題</span><select id="setPadTheme" class="setsel">
         <option value="auto">自動</option><option value="xbox">Xbox</option><option value="ps">PlayStation</option></select></div>
       <div class="setRow"><span>震動模式</span><button id="btnRumble" class="setBtn">編輯…</button></div>
+      <div class="setRow"><span>操作說明</span><button id="btnHelp" class="setBtn">查看…</button></div>
       <div class="setRow"><span>成就</span><button id="btnAch" class="setBtn">查看…</button></div>
       <div class="setRow"><span>減少震動（無障礙）</span><input id="setA11yReduce" type="checkbox"></div>
       <div class="setRow"><span>只震動重要事件</span><input id="setA11yImportant" type="checkbox"></div>
@@ -568,6 +579,44 @@
         <button id="rumbleClose" class="bindBtn">關閉</button>
       </div>
       <div class="invHint">格式：毫秒:強:弱，逗號分隔多段（例：70:0.9:0.5,60:0.35:0.2）；每段 20–1200ms、最多 8 段。</div>
+    </div>
+    <div id="helpPanel" class="panel">
+      <h3>獵魔人手冊 · FIELD MANUAL</h3>
+      <div class="helpGrid">
+        <div><h4>操作</h4>
+          <b>WASD</b> 移動　<b>Shift</b> 疾跑<br>
+          <b>左鍵</b> 移動／快斬　<b>右鍵</b> 重斬<br>
+          <b data-hint-key="dodge">Space</b>／<b>雙擊</b> 翻滾（短暫無敵）<br>
+          <b data-hint-key="igni">1</b> 炎印　<b data-hint-key="aard">2</b> 震印　<b data-hint-key="quen">3</b> 盾印<br>
+          <b data-hint-key="interact">E</b> 互動　<b data-hint-key="potion">R</b> 藥水　<b data-hint-key="inventory">I</b> 行囊　<b data-hint-key="journal">J</b> 日誌<br>
+          <b>O</b> 存檔／設定　<b data-hint-key="mute">M</b> 靜音　<b>H</b> 本手冊<br>
+          觸控：左下搖桿移動，右下按鈕攻擊／法印／翻滾／互動。
+        </div>
+        <div><h4>法印</h4>
+          <b>炎印</b>：錐形火焰，持續燃燒；燒巢穴、清夜泣最有效。<br>
+          <b>震印</b>：震退周圍敵人、打斷動作，可消除毒球。<br>
+          <b>盾印</b>：吸收下一次傷害，擋一次就破。<br>
+          <h4 style="margin-top:10px">戰鬥要訣</h4>
+          快斬累積連擊；重斬傷害高＋打出硬直，但耗精力多。<br>
+          敵人頭頂<b>紅圈</b>係攻擊預告——見到就翻滾或退後。<br>
+          夜泣有 22% 機率閃避快斬；飲<b>夜泣油</b>對夜泣傷害 ×1.5。<br>
+          低血時 HP 條有斜紋＋「危急」提示；藥水用完可飲魚油膏。
+        </div>
+        <div><h4>成長</h4>
+          打怪掉落皮／礦石／夜泣塵；搵鐵匠老莫升級武器同護甲。<br>
+          狼人可以用 3 夜泣塵＋1 銀礦石喺巢穴解除詛咒（或擊殺）。<br>
+          銅匣先拾起都得：燒巢穴後會自動推進委託。<br>
+          每區有唔同氛圍同強敵；主線目標有金色菱形指針。
+        </div>
+        <div><h4>進度與設定</h4>
+          3 個存檔槽；每 20 秒自動存檔；Steam 版會鏡像去 Steam Cloud。<br>
+          13 個成就、7 種魔物圖鑑（日誌 J）。<br>
+          設定可改：難度（簡單／普通／困難，即時生效）、音樂、8 方向動畫、自動存檔、手掣／鍵盤重映射、震動模式＋分享碼 QR、減少動態效果、高對比模式。<br>
+          鍵盤／手掣按鍵可逐個重映射；底部提示會跟新鍵顯示。
+        </div>
+      </div>
+      <div class="bindFoot"><button id="helpClose" class="bindBtn">關閉</button></div>
+      <div class="invHint">H / ESC 關閉 · 遊戲會暫停</div>
     </div>
     <div id="achPanel" class="panel">
       <h3>成就 · <span id="achCount">0 / 0</span></h3>
@@ -612,7 +661,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.25.0 · 177 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.26.0 · 178 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -1733,6 +1782,7 @@ addEventListener('keydown', e=>{
   if(G.mode==='dialog' && G.dialog && (e.code==='ArrowDown'||e.code==='ArrowUp'||e.code==='Enter'||e.code==='Space')){
     if(typeof dialogKeyNav==='function' && dialogKeyNav(e.code)) return;
   }
+  if(e.code==='KeyH' && typeof toggleHelp==='function' && (G.mode==='play' || G.mode==='title' || (typeof HELP_OPEN!=='undefined' && HELP_OPEN))){ toggleHelp(); return; }
   if(e.code==='Enter'){ uiConfirm(); return; }
   if(e.code==='Escape'){ uiBack(); return; }
   if(G.mode==='title' && e.code==='KeyN'){ clearSave(); startGame(true); return; }
@@ -3340,6 +3390,7 @@ function floatText(x,y,txt,color){
 function update(dt){
   if(typeof CONTROLS_OPEN!=='undefined' && CONTROLS_OPEN){ G.time+=dt; return; }
   if(typeof RUMBLE_OPEN!=='undefined' && RUMBLE_OPEN){ G.time+=dt; return; }
+  if(typeof HELP_OPEN!=='undefined' && HELP_OPEN){ G.time+=dt; return; }
   G.time+=dt;
   if(G.hitStop>0){ G.hitStop-=dt; }
   const scale = G.hitStop>0?0.22:1;
@@ -3836,6 +3887,19 @@ function regionAt(wx,wy){
 }
 function drawRegionFx(reg){
   const t=G.time, id=reg&&reg.id||'forest';
+  // 落葉（森林／村莊／磨坊／營地）：慢飄、旋轉、由畫面頂部落下
+  if(id==='forest'||id==='village'||id==='mill'||id==='camp'){
+    for(let i=0;i<12;i++){
+      const ph=((t*(.035+(i%4)*.008)+i*.137)%1+1)%1;
+      const x=((i*211+t*(9+i%3*3))%(VW+120))-60+Math.sin(t*.7+i*1.9)*26;
+      const y=-24+ph*(VH+70);
+      const rot=t*(.8+(i%3)*.35)+i;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(rot);
+      ctx.fillStyle=(i%3===0)?'rgba(196,150,84,.50)':'rgba(124,96,58,.52)';
+      ctx.beginPath(); ctx.ellipse(0,0,4.2+(i%3)*1.2,1.8,0,0,TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
   if(id==='village'||id==='mill'||id==='camp'){
     // 炊煙（用霧 sprite，慢升、慢慢散）
     const sources=[];
@@ -3869,6 +3933,16 @@ function drawRegionFx(reg){
       const sz=3+(i%3)*1.5;
       ctx.drawImage(spr, sx+Math.sin(t*.7+i)*18, sy-ph*54, sz*2, sz*2);
     }
+    // 墓園蝙蝠：拍翼黑影掠過
+    ctx.globalAlpha=1;
+    for(let i=0;i<6;i++){
+      const bx=((t*(26+i*5)+i*233)%(VW+160))-80;
+      const by=150+i*43+Math.sin(t*(1.3+i*.17)+i*2.1)*28;
+      const flap=Math.sin(t*(9+i*1.3)+i)*.65;
+      ctx.save(); ctx.translate(bx,by); ctx.fillStyle='rgba(12,14,18,.78)';
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(-8,-6-flap*5,-17,-2-flap*7); ctx.quadraticCurveTo(-8,1+flap*2,0,3); ctx.quadraticCurveTo(8,1+flap*2,17,-2-flap*7); ctx.quadraticCurveTo(8,-6-flap*5,0,0); ctx.fill();
+      ctx.restore();
+    }
   } else if(id==='tower'){
     const spr=getGlow(8,'rgba(170,205,255,.9)');
     for(let i=0;i<10;i++){
@@ -3878,6 +3952,15 @@ function drawRegionFx(reg){
       ctx.globalAlpha=Math.sin(ph*Math.PI)*.38;
       ctx.drawImage(spr, sx+Math.sin(t*.5+i)*14-8, sy-ph*50-8);
     }
+    ctx.globalAlpha=1;
+    for(let i=0;i<4;i++){
+      const bx=((t*(34+i*7)+i*311)%(VW+200))-100;
+      const by=110+i*62+Math.sin(t*(1.6+i*.2)+i*1.7)*34;
+      const flap=Math.sin(t*(10+i*1.4)+i)*.7;
+      ctx.save(); ctx.translate(bx,by); ctx.fillStyle='rgba(8,11,17,.82)';
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(-9,-7-flap*6,-20,-3-flap*8); ctx.quadraticCurveTo(-9,1+flap*2,0,4); ctx.quadraticCurveTo(9,1+flap*2,20,-3-flap*8); ctx.quadraticCurveTo(9,-7-flap*6,0,0); ctx.fill();
+      ctx.restore();
+    }
   } else if(id==='pond'){
     const spr=getGlow(7,'rgba(160,225,210,.9)');
     for(let i=0;i<12;i++){
@@ -3886,6 +3969,15 @@ function drawRegionFx(reg){
       const ph=(t*(.12+i*.018)+i*.27)%1;
       ctx.globalAlpha=Math.sin(ph*Math.PI)*.45;
       ctx.drawImage(spr, sx+Math.sin(t*.8+i)*8-7, sy-ph*44-7);
+    }
+    // 月光倒影：池塘右半邊一串閃動銀光
+    for(let i=0;i<10;i++){
+      const gx=pond.x+pond.rx*(0.18+i*.07)+Math.sin(t*.8+i*1.3)*7-cam.x;
+      const gy=pond.y-pond.ry*.30+i*pond.ry*.065+Math.cos(t*.6+i)*4-cam.y;
+      if(gx<-30||gx>VW+30||gy<-20||gy>VH+20) continue;
+      ctx.globalAlpha=.16+.12*Math.sin(t*2.1+i*1.7);
+      ctx.fillStyle='rgba(214,228,238,.9)';
+      ctx.beginPath(); ctx.ellipse(gx,gy,7+(i%3)*3,1.35,0,0,TAU); ctx.fill();
     }
   } else if(id==='camp'){
     const spr=getGlow(8,'rgba(255,190,110,.9)');
@@ -5464,6 +5556,7 @@ function touchAct(act){
 const Pad={connected:false,id:'',index:-1,mx:0,my:0,mag:0,buttons:[],gp:null};
 const PAD_DEAD=0.28;
 let RUMBLE_OPEN=false;
+let HELP_OPEN=false;
 const SteamInput={available:false};
 const PAD_NAMES=['A','B','X','Y','LB','RB','LT','RT','Back','Start','L3','R3','↑','↓','←','→'];
 
@@ -5682,6 +5775,17 @@ function drawRumbleQR(){
     c.fillStyle='#000000';
     for(let r=0;r<n;r++) for(let col=0;col<n;col++) if(qr.isDark(r,col)) c.fillRect(col*cell,r*cell,cell,cell);
   }catch(e){}
+}
+function openHelp(){
+  HELP_OPEN=true;
+  const p=document.getElementById('helpPanel'); if(p) p.classList.add('on');
+}
+function closeHelp(){
+  HELP_OPEN=false;
+  const p=document.getElementById('helpPanel'); if(p) p.classList.remove('on');
+}
+function toggleHelp(){
+  if(HELP_OPEN) closeHelp(); else openHelp();
 }
 function openRumblePanel(){
   RUMBLE_OPEN=true;
@@ -5905,6 +6009,8 @@ function initSettingsUI(){
   wire('setA11yReduce','change',()=>{ SETTINGS.a11yReduce=document.getElementById('setA11yReduce').checked; saveSettings(); });
   wire('setA11yImportant','change',()=>{ SETTINGS.a11yImportantOnly=document.getElementById('setA11yImportant').checked; saveSettings(); });
   wire('setA11yCue','change',()=>{ SETTINGS.a11yVisualCue=document.getElementById('setA11yCue').checked; saveSettings(); });
+  wire('btnHelp','click',()=>{ if(typeof closeSettings==='function') closeSettings(); openHelp(); });
+  wire('helpClose','click',closeHelp);
   wire('setReduceMotion','change',()=>{ SETTINGS.reduceMotion=document.getElementById('setReduceMotion').checked; applySettings(); saveSettings(); });
   wire('setHighContrast','change',()=>{ SETTINGS.highContrast=document.getElementById('setHighContrast').checked; applySettings(); saveSettings(); });
   const rb=document.getElementById('btnRumble'); if(rb) rb.addEventListener('click',openRumblePanel);
@@ -6461,6 +6567,15 @@ loadAchievements();
   ok('連擊逾時清零', stillTwo && G.combo===0 && G.comboT===0, 'combo='+G.combo);
   hitRings=[];
 
+  // v0.26: 操作說明手冊
+  { const m0=G.mode; G.mode='play'; openHelp();
+    const opened=typeof HELP_OPEN!=='undefined' && HELP_OPEN && document.getElementById('helpPanel').classList.contains('on');
+    const has=document.getElementById('helpPanel').textContent.indexOf('法印')>=0 && document.getElementById('helpPanel').textContent.indexOf('重斬')>=0;
+    const handled=uiBack(); const closed=!HELP_OPEN && !document.getElementById('helpPanel').classList.contains('on');
+    if(G.mode!==m0) G.mode=m0;
+    ok('操作說明手冊 H／ESC', opened && has && handled===true && closed, 'opened='+opened+' closed='+closed);
+  }
+
   // v0.25: 法印特效／任務指針／新成就
   { const st0=player.stam, cd0={igni:signs.igni.cd,aard:signs.aard.cd,quen:signs.quen.cd};
     player.stam=100; signs.igni.cd=0; signs.aard.cd=0; signs.quen.cd=0; G.mode='play';
@@ -6939,6 +7054,7 @@ function startGame(fresh){
   if(q.get('side')==='1'){ acceptSide(); }
   if(q.get('dirs')==='0') G.useDirs=false;
   if(q.get('rumble')){ setTimeout(()=>{ try{ importRumbleCode(q.get('rumble')); }catch(e){} }, 350); }
+  if(q.get('show')==='help') setTimeout(()=>{ try{ openHelp(); }catch(e){} }, 220);
   if(q.get('show')==='ach') setTimeout(()=>{ try{ openAchievements(); }catch(e){} }, 250);
   if(q.get('pad')){
     const ptype=q.get('pad')==='ps'?'ps':'xbox';
@@ -7027,6 +7143,7 @@ function uiConfirm(){
   return false;
 }
 function uiBack(){
+  if(typeof HELP_OPEN!=='undefined' && HELP_OPEN){ closeHelp(); return true; }
   if(typeof RUMBLE_OPEN!=='undefined' && RUMBLE_OPEN){ closeRumblePanel(); return true; }
   if(document.getElementById('achPanel') && document.getElementById('achPanel').classList.contains('on')){ closeAchievements(); return true; }
   if(G.mode==='inventory'){ toggleInventory(); return true; }
