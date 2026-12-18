@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0f13">
-<link rel="manifest" href="manifest.webmanifest">
 <title>灰狼：霧沼之獸 — Vertical Slice</title>
 <style>
   :root{
@@ -707,7 +706,7 @@
       <div class="tnote" style="margin-top:6px"><b>O</b> 存檔／設定　·　<b>N</b> 新遊戲（清除當前存檔）　·　難度：<b id="titleDiff" style="color:#c8a24a">普通</b></div>
       <div class="tctrl">左鍵 移動／攻擊　·　右鍵 重斬　·　雙擊 翻滾　·　<span data-hint-key="igni">1</span>／<span data-hint-key="aard">2</span>／<span data-hint-key="quen">3</span> 法印　·　<span data-hint-key="interact">E</span> 互動　·　<span data-hint-key="journal">J</span> 日誌</div>
       <div class="tnote">原創 IP 示範版，只作技術示範 · 由本地 agent「大肥魚」生成</div>
-      <div class="tnote tver">v0.42.0 · 196 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
+      <div class="tnote tver">v0.43.0 · 196 項自動測試（<span style="color:#8a7a55">?test=1</span>）</div>
     </div>
   </div>
 
@@ -7559,7 +7558,12 @@ setDifficulty(SETTINGS.difficulty||'normal',{silent:true,persist:false});
 applySettings();
 loadBindings();
 // v0.43：PWA — 只喺 https 註冊（Pages 網站有 sw.js／manifest；file:// 或 fan 版唔會註冊）
-try{ if('serviceWorker' in navigator && location.protocol==='https:'){ window.addEventListener('load', ()=>{ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){} }); } }catch(e){}
+try{
+  if(location.protocol==='https:'){
+    const ml=document.createElement('link'); ml.rel='manifest'; ml.href='manifest.webmanifest'; document.head.appendChild(ml);
+    if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){} }); }
+  }
+}catch(e){}
 requestAnimationFrame(loop);
 
 })();
