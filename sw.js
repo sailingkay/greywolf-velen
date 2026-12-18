@@ -1,9 +1,9 @@
-/* 灰狼：霧沼之獸 — offline service worker (v0.44.0)
+/* 灰狼：霧沼之獸 — offline service worker (v1.0.0)
  * Bump VERSION on every release (and copy pwa/* to the Pages site root).
  * Strategy: navigations = network-first with cached shell fallback;
  * static assets = cache-first, then network + cache.
  */
-const VERSION = 'ww-v0.44.0';
+const VERSION = 'ww-v1.0.0';
 const SHELL = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
