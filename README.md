@@ -1,8 +1,10 @@
 # 灰狼：霧沼之獸 — 原創 IP 版
 
-**現時版本：v0.71.0**（211 項自我測試；v1.0.0 最終版即將同步）　·　https://sailingkay.github.io/greywolf-velen/
+**現時版本：v1.0.0**（211 項自我測試）　·　https://sailingkay.github.io/greywolf-velen/
 
-**PWA 可安裝／離線可玩**：Pages root 有 `manifest.webmanifest`、`sw.js`（cache 版本 `ww-v0.44.0`，v1.0.0 最終發佈時更新為 `ww-v1.0.0`）、`icon-192.png`／`icon-512.png`；首次載入後離線 reload 仍可玩，40 個角色／場景素材全部由 cache 載入（實測 `online:false`、`imgs=40`、0 page error）。
+**站點圖示**：`index.html` `<head>` 有靜態 favicon links — `favicon.ico`（16/24/32/48 多解析度）、`favicon-16.png`、`favicon-32.png`、`icon-192.png`、`apple-touch-icon.png`（180×180，iOS 主畫面）——圖示係現有 PWA 徽章（裝備／免安裝）；分頁、書籤、iOS 主畫面同 PWA manifest 全部用同一套狼徽章。
+
+**PWA 可安裝／離線可玩**：Pages root 有 `manifest.webmanifest`、`sw.js`（cache 版本 `ww-v1.0.1`，precache 包括 favicon 圖示）、`icon-192.png`／`icon-512.png`；首次載入後離線 reload 仍可玩，40 個角色／場景素材全部由 cache 載入（實測 `online:false`、`imgs=40`、0 page error）。
 
 由 fan 版自動改名而來（`tools/make_original_ip.py`）。
 

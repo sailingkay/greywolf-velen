@@ -1,10 +1,10 @@
-/* 灰狼：霧沼之獸 — offline service worker (v1.0.0)
+/* 灰狼：霧沼之獸 — offline service worker (v1.0.1 icons)
  * Bump VERSION on every release (and copy pwa/* to the Pages site root).
  * Strategy: navigations = network-first with cached shell fallback;
  * static assets = cache-first, then network + cache.
  */
-const VERSION = 'ww-v1.0.0';
-const SHELL = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'ww-v1.0.1';
+const SHELL = ['index.html', 'manifest.webmanifest', 'favicon.ico', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((hit) => {
       if (hit) return hit;
       return fetch(req).then((res) => {
-        if (res && res.ok && (url.pathname.indexOf('/assets/') >= 0 || /\.(png|webmanifest|html|css|js)$/.test(url.pathname))) {
+        if (res && res.ok && (url.pathname.indexOf('/assets/') >= 0 || /\.(png|ico|webmanifest|html|css|js)$/.test(url.pathname))) {
           try { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); } catch (e) {}
         }
         return res;
